@@ -1,37 +1,40 @@
 require('dotenv').config();
-
 const express = require('express');
 const path = require('path');
 const cors = require('cors');
 const { createClient } = require('@supabase/supabase-js');
-
-// --- NUEVO: Configuración para el tiempo real (WebSockets) ---
 const http = require('http');
 const { Server } = require('socket.io');
 
 const app = express();
-const server = http.createServer(app); 
-const io = new Server(server, { cors: { origin: "*" } }); 
-io.on('connection', (socket) => {
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
+
+io.on('connection', () => {
     console.log('🔌 ¡Una pantalla se ha conectado al sistema en vivo!');
 });
-
-// -------------------------------------------------------------
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'frontend')));
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
+const CATEGORIAS_ENTREGA_DIRECTA = [6, 7]; // 6: K-Merch, 7: Tienda de Conveniencia
+
+const inicioDiaColombiaISO = () => {
+    const ahora = new Date();
+    const col = new Date(ahora.getTime() - (5 * 60 * 60 * 1000));
+    col.setUTCHours(0, 0, 0, 0);
+    return new Date(col.getTime() + (5 * 60 * 60 * 1000)).toISOString();
+};
 
 app.get('/', (req, res) => {
-    res.send('¡El servidor POS de la heladería está vivo! 🍦');
+    res.sendFile(path.join(__dirname, 'frontend', 'login.html'));
 });
 
-// --- RUTA: Obtener el catálogo de categorías ---
 app.get('/api/categorias', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('categorias').select('*');
+        const { data, error } = await supabase.from('categorias').select('*').order('id', { ascending: true });
         if (error) throw error;
         res.json(data);
     } catch (error) {
@@ -39,33 +42,36 @@ app.get('/api/categorias', async (req, res) => {
     }
 });
 
-// --- NUEVA RUTA: Buscar producto por código de barras ---
 app.get('/api/productos/codigo/:codigo', async (req, res) => {
     try {
-        const { codigo } = req.params;
+        const codigo = (req.params.codigo || '').trim();
+        if (!codigo) return res.status(400).json({ error: 'Código de barras inválido' });
+
         const { data, error } = await supabase
             .from('producto_variantes')
             .select(`
-                id, nombre_variante, precio, stock_actual,
-                productos!inner ( id, nombre_producto, categoria_id )
+                id, producto_id, nombre_variante, precio, stock_actual, stock_minimo, codigo_barras,
+                productos!inner ( id, nombre_producto, categoria_id, disponible, controla_inventario )
             `)
             .eq('codigo_barras', codigo)
             .single();
 
-        if (error) throw error;
+        if (error || !data) return res.status(404).json({ error: 'Producto no encontrado con ese código' });
         res.json(data);
     } catch (error) {
         res.status(404).json({ error: 'Producto no encontrado con ese código' });
     }
 });
 
-// --- RUTA: Obtener el menú completo ---
 app.get('/api/menu', async (req, res) => {
     try {
         const { data, error } = await supabase
             .from('productos')
-            .select(`id, nombre_producto, categoria_id, producto_variantes (id, nombre_variante, precio)`)
-            .eq('disponible', true); 
+            .select(`
+                id, nombre_producto, categoria_id, controla_inventario,
+                producto_variantes ( id, nombre_variante, precio, stock_actual, codigo_barras )
+            `)
+            .eq('disponible', true);
 
         if (error) throw error;
         res.json(data);
@@ -74,72 +80,92 @@ app.get('/api/menu', async (req, res) => {
     }
 });
 
-// --- RUTA INTEGRADA: Registrar venta, descontar stock, etc ---
 app.post('/api/pedidos', async (req, res) => {
     try {
         const { total, metodo_pago, detalles, turno_id, observaciones, celular_cliente, premios_canjeados } = req.body;
         const fecha_hora = new Date().toISOString();
+
+        if (!Array.isArray(detalles) || detalles.length === 0) {
+            return res.status(400).json({ error: 'El pedido no tiene productos' });
+        }
+
+        const variantesInfoMap = new Map();
+        const demandaPorVariante = new Map();
+
+        for (const item of detalles) {
+            if (item.variante_id) {
+                const cant = parseInt(item.cantidad, 10) || 0;
+                if (cant <= 0) return res.status(400).json({ error: 'Cantidad inválida en uno de los productos' });
+                demandaPorVariante.set(item.variante_id, (demandaPorVariante.get(item.variante_id) || 0) + cant);
+            }
+        }
+
+        for (const [varianteId, cantidadSolicitada] of demandaPorVariante.entries()) {
+            const { data: varianteData, error: varErr } = await supabase
+                .from('producto_variantes')
+                .select(`id, nombre_variante, stock_actual, productos ( id, nombre_producto, categoria_id, controla_inventario )`)
+                .eq('id', varianteId)
+                .single();
+
+            if (varErr || !varianteData) return res.status(400).json({ error: `Variante #${varianteId} no encontrada` });
+            variantesInfoMap.set(varianteId, varianteData);
+
+            if (varianteData.productos?.controla_inventario) {
+                const stockActual = parseInt(varianteData.stock_actual, 10) || 0;
+                if (stockActual < cantidadSolicitada) {
+                    return res.status(409).json({
+                        error: `Stock insuficiente para "${varianteData.productos.nombre_producto} (${varianteData.nombre_variante})". Disponible: ${stockActual}, solicitado: ${cantidadSolicitada}.`
+                    });
+                }
+            }
+        }
 
         const { data: pedido, error: errorPedido } = await supabase
             .from('pedidos')
             .insert([{ turno_id, fecha_hora, total, metodo_pago, estado: 'Pendiente', observaciones: observaciones || '' }])
             .select()
             .single();
-
         if (errorPedido) throw errorPedido;
 
-        const detallesParaInsertar = detalles.map(item => ({
-            pedido_id: pedido.id,
-            producto_variante_id: item.variante_id,
-            cantidad: item.cantidad,
-            subtotal: item.subtotal,
-            notas_especiales: item.notas
-        }));
-
-        const { error: errorDetalles } = await supabase.from('detalle_pedidos').insert(detallesParaInsertar);
+        const { error: errorDetalles } = await supabase
+            .from('detalle_pedidos')
+            .insert(detalles.map(item => ({
+                pedido_id: pedido.id,
+                producto_variante_id: item.variante_id,
+                cantidad: item.cantidad,
+                subtotal: item.subtotal,
+                notas_especiales: item.notas || ''
+            })));
         if (errorDetalles) throw errorDetalles;
 
-        for (let item of detalles) {
-            if (item.variante_id) {
-                const { data: varianteData } = await supabase
-                    .from('producto_variantes')
-                    .select(`stock_actual, productos ( controla_inventario )`)
-                    .eq('id', item.variante_id)
-                    .single();
-
-                if (varianteData && varianteData.productos.controla_inventario) {
-                    const nuevoStock = varianteData.stock_actual - item.cantidad;
-                    await supabase.from('producto_variantes').update({ stock_actual: nuevoStock }).eq('id', item.variante_id);
-                    await supabase.from('kardex_inventario').insert([{
-                        variante_id: item.variante_id, tipo_movimiento: 'Salida', cantidad: item.cantidad,
-                        fecha_hora: fecha_hora, motivo: `Venta POS (Pedido #${pedido.id})`
-                    }]);
-                }
+        for (const [varianteId, cantidadDescontar] of demandaPorVariante.entries()) {
+            const varianteData = variantesInfoMap.get(varianteId);
+            if (varianteData?.productos?.controla_inventario) {
+                const nuevoStock = (parseInt(varianteData.stock_actual, 10) || 0) - cantidadDescontar;
+                await supabase.from('producto_variantes').update({ stock_actual: nuevoStock }).eq('id', varianteId);
+                await supabase.from('kardex_inventario').insert([{
+                    variante_id: varianteId,
+                    tipo_movimiento: 'Salida',
+                    cantidad: cantidadDescontar,
+                    fecha_hora,
+                    motivo: `Venta POS (Pedido #${pedido.id})`
+                }]);
             }
         }
 
         let detallesParaCocina = [];
-        let soloKMerch = true; 
-
-        for (let item of detalles) {
-            if (item.variante_id) {
-                const { data: infoProd } = await supabase
-                    .from('producto_variantes')
-                    .select('productos ( categoria_id )')
-                    .eq('id', item.variante_id)
-                    .single();
-
-                if (infoProd && infoProd.productos && infoProd.productos.categoria_id !== 6) {
-                    detallesParaCocina.push(item);
-                    soloKMerch = false; 
-                }
+        let soloEntregaDirecta = true;
+        for (const item of detalles) {
+            const catId = item.variante_id ? variantesInfoMap.get(item.variante_id)?.productos?.categoria_id : null;
+            if (catId && !CATEGORIAS_ENTREGA_DIRECTA.includes(catId)) {
+                detallesParaCocina.push(item);
+                soloEntregaDirecta = false;
             }
         }
 
-        if (soloKMerch) {
+        if (soloEntregaDirecta) {
             await supabase.from('pedidos').update({ estado: 'Completado' }).eq('id', pedido.id);
         }
-
         if (detallesParaCocina.length > 0) {
             io.emit('nuevo-pedido', { pedido_id: pedido.id, observaciones: pedido.observaciones, detalles: detallesParaCocina });
         }
@@ -150,25 +176,27 @@ app.post('/api/pedidos', async (req, res) => {
             const stickersGanados = total >= 14000 ? 1 : 0;
             const stickersGastados = premiosAProcesar.reduce((sum, p) => sum + p.costo_stickers, 0);
 
-            const { data: clienteExistente } = await supabase.from('clientes').select('cantidad_stickers').eq('celular', celular).single();
+            const { data: clienteExistente } = await supabase
+                .from('clientes').select('cantidad_stickers').eq('celular', celular).single();
 
             if (clienteExistente) {
-                const nuevoSaldo = clienteExistente.cantidad_stickers + stickersGanados - stickersGastados;
-                await supabase.from('clientes').update({ cantidad_stickers: nuevoSaldo }).eq('celular', celular);
+                await supabase.from('clientes')
+                    .update({ cantidad_stickers: clienteExistente.cantidad_stickers + stickersGanados - stickersGastados })
+                    .eq('celular', celular);
             } else if (stickersGanados > 0) {
-                await supabase.from('clientes').insert([{ celular: celular, cantidad_stickers: 1 }]);
+                await supabase.from('clientes').insert([{ celular, cantidad_stickers: 1 }]);
             }
 
             if (premiosAProcesar.length > 0) {
-                const auditoria = premiosAProcesar.map(p => ({
-                    celular_cliente: celular, premio_id: p.premio_id, turno_id: turno_id
-                }));
-                await supabase.from('historial_canjes').insert(auditoria);
+                await supabase.from('historial_canjes').insert(
+                    premiosAProcesar.map(p => ({ celular_cliente: celular, premio_id: p.premio_id, turno_id }))
+                );
             }
         }
 
         res.json({ mensaje: '¡Venta registrada!', pedido_id: pedido.id });
     } catch (error) {
+        console.error("Error al registrar la venta:", error);
         res.status(500).json({ error: error.message });
     }
 });
@@ -177,26 +205,21 @@ app.get('/api/pedidos/pendientes', async (req, res) => {
     try {
         const { data: pedidos, error } = await supabase
             .from('pedidos')
-            .select(`
-                id, estado, observaciones,
-                detalle_pedidos ( cantidad, notas_especiales, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )
-            `)
+            .select(`id, estado, observaciones, detalle_pedidos ( cantidad, notas_especiales, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )`)
             .eq('estado', 'Pendiente')
-            .order('fecha_hora', { ascending: true }); 
-
+            .order('fecha_hora', { ascending: true });
         if (error) throw error;
 
         const pedidosFormateados = [];
-        for (let pedido of pedidos) {
-            let detallesParaCocina = [];
-            for (let detalle of pedido.detalle_pedidos) {
-                if (detalle.producto_variantes?.productos?.categoria_id !== 6) {
-                    detallesParaCocina.push({
-                        cantidad: detalle.cantidad, nombre: detalle.producto_variantes?.productos?.nombre_producto,
-                        variante: detalle.producto_variantes?.nombre_variante, notas: detalle.notas_especiales
-                    });
-                }
-            }
+        for (const pedido of pedidos) {
+            const detallesParaCocina = pedido.detalle_pedidos
+                .filter(d => !CATEGORIAS_ENTREGA_DIRECTA.includes(d.producto_variantes?.productos?.categoria_id))
+                .map(d => ({
+                    cantidad: d.cantidad,
+                    nombre: d.producto_variantes?.productos?.nombre_producto,
+                    variante: d.producto_variantes?.nombre_variante,
+                    notas: d.notas_especiales
+                }));
             if (detallesParaCocina.length > 0) {
                 pedidosFormateados.push({ pedido_id: pedido.id, observaciones: pedido.observaciones, detalles: detallesParaCocina });
             }
@@ -209,38 +232,30 @@ app.get('/api/pedidos/pendientes', async (req, res) => {
 
 app.get('/api/pedidos/historial-hoy', async (req, res) => {
     try {
-        const ahora = new Date();
-        const horaColombia = new Date(ahora.getTime() - (5 * 60 * 60 * 1000));
-        horaColombia.setUTCHours(0, 0, 0, 0);
-        const inicioDelDiaColombia = new Date(horaColombia.getTime() + (5 * 60 * 60 * 1000)).toISOString();
-
         const { data: pedidos, error } = await supabase
             .from('pedidos')
-            .select(`
-                id, estado, fecha_hora, observaciones,
-                detalle_pedidos ( cantidad, notas_especiales, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )
-            `)
-            .gte('fecha_hora', inicioDelDiaColombia)
+            .select(`id, estado, fecha_hora, observaciones, detalle_pedidos ( cantidad, notas_especiales, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )`)
+            .gte('fecha_hora', inicioDiaColombiaISO())
             .order('fecha_hora', { ascending: false });
-
         if (error) throw error;
 
         const historialFormateado = [];
-        for (let pedido of pedidos) {
-            let detallesParaCocina = [];
-            for (let detalle of pedido.detalle_pedidos) {
-                if (detalle.producto_variantes?.productos?.categoria_id !== 6) {
-                    detallesParaCocina.push({
-                        cantidad: detalle.cantidad, nombre: detalle.producto_variantes?.productos?.nombre_producto,
-                        variante: detalle.producto_variantes?.nombre_variante, notas: detalle.notas_especiales
-                    });
-                }
-            }
+        for (const pedido of pedidos) {
+            const detallesParaCocina = pedido.detalle_pedidos
+                .filter(d => !CATEGORIAS_ENTREGA_DIRECTA.includes(d.producto_variantes?.productos?.categoria_id))
+                .map(d => ({
+                    cantidad: d.cantidad,
+                    nombre: d.producto_variantes?.productos?.nombre_producto,
+                    variante: d.producto_variantes?.nombre_variante,
+                    notas: d.notas_especiales
+                }));
             if (detallesParaCocina.length > 0) {
-                const horaLocal = new Date(pedido.fecha_hora).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
                 historialFormateado.push({
-                    pedido_id: pedido.id, estado: pedido.estado, hora: horaLocal,
-                    observaciones: pedido.observaciones, detalles: detallesParaCocina
+                    pedido_id: pedido.id,
+                    estado: pedido.estado,
+                    hora: new Date(pedido.fecha_hora).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' }),
+                    observaciones: pedido.observaciones,
+                    detalles: detallesParaCocina
                 });
             }
         }
@@ -252,34 +267,28 @@ app.get('/api/pedidos/historial-hoy', async (req, res) => {
 
 app.get('/api/pedidos/historial-caja-hoy', async (req, res) => {
     try {
-        const ahora = new Date();
-        const horaColombia = new Date(ahora.getTime() - (5 * 60 * 60 * 1000));
-        horaColombia.setUTCHours(0, 0, 0, 0);
-        const inicioDelDiaColombia = new Date(horaColombia.getTime() + (5 * 60 * 60 * 1000)).toISOString();
-
         const { data: pedidos, error } = await supabase
             .from('pedidos')
-            .select(`
-                id, estado, fecha_hora, total, metodo_pago, observaciones,
-                detalle_pedidos ( cantidad, subtotal, notas_especiales, producto_variantes ( nombre_variante, productos ( nombre_producto ) ) )
-            `)
-            .gte('fecha_hora', inicioDelDiaColombia)
+            .select(`id, estado, fecha_hora, total, metodo_pago, observaciones, detalle_pedidos ( cantidad, subtotal, notas_especiales, producto_variantes ( nombre_variante, productos ( nombre_producto ) ) )`)
+            .gte('fecha_hora', inicioDiaColombiaISO())
             .order('fecha_hora', { ascending: false });
-
         if (error) throw error;
 
-        const historialCaja = pedidos.map(pedido => {
-            const horaLocal = new Date(pedido.fecha_hora).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
-            return {
-                pedido_id: pedido.id, estado: pedido.estado, hora: horaLocal, total: pedido.total,
-                metodo_pago: pedido.metodo_pago, observaciones: pedido.observaciones,
-                detalles: pedido.detalle_pedidos.map(d => ({
-                    cantidad: d.cantidad, subtotal: d.subtotal, nombre: d.producto_variantes?.productos?.nombre_producto,
-                    variante: d.producto_variantes?.nombre_variante, notas: d.notas_especiales
-                }))
-            };
-        });
-        res.json(historialCaja);
+        res.json(pedidos.map(pedido => ({
+            pedido_id: pedido.id,
+            estado: pedido.estado,
+            hora: new Date(pedido.fecha_hora).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' }),
+            total: pedido.total,
+            metodo_pago: pedido.metodo_pago,
+            observaciones: pedido.observaciones,
+            detalles: pedido.detalle_pedidos.map(d => ({
+                cantidad: d.cantidad,
+                subtotal: d.subtotal,
+                nombre: d.producto_variantes?.productos?.nombre_producto,
+                variante: d.producto_variantes?.nombre_variante,
+                notas: d.notas_especiales
+            }))
+        })));
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -287,29 +296,19 @@ app.get('/api/pedidos/historial-caja-hoy', async (req, res) => {
 
 app.get('/api/cuadre', async (req, res) => {
     try {
-        const ahora = new Date();
-        const horaColombia = new Date(ahora.getTime() - (5 * 60 * 60 * 1000));
-        horaColombia.setUTCHours(0, 0, 0, 0);
-        const inicioDelDiaColombia = new Date(horaColombia.getTime() + (5 * 60 * 60 * 1000)).toISOString();
-
         const { data: pedidos, error } = await supabase
-            .from('pedidos')
-            .select('total, metodo_pago')
-            .gte('fecha_hora', inicioDelDiaColombia); 
-
+            .from('pedidos').select('total, metodo_pago').gte('fecha_hora', inicioDiaColombiaISO());
         if (error) throw error;
 
-        let reporte = { Efectivo: 0, Nequi: 0, QR: 0, Total_General: 0, Cantidad_Pedidos: pedidos.length };
-
-        pedidos.forEach(pedido => {
-            const monto = parseFloat(pedido.total);
-            const metodo = pedido.metodo_pago.trim().toLowerCase();
+        const reporte = { Efectivo: 0, Nequi: 0, QR: 0, Total_General: 0, Cantidad_Pedidos: pedidos.length };
+        pedidos.forEach(p => {
+            const monto = parseFloat(p.total);
+            const metodo = (p.metodo_pago || '').trim().toLowerCase();
             if (metodo === 'efectivo') reporte.Efectivo += monto;
             else if (metodo === 'nequi') reporte.Nequi += monto;
             else if (metodo === 'qr' || metodo === 'qr bold') reporte.QR += monto;
             reporte.Total_General += monto;
         });
-
         res.json(reporte);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -329,7 +328,8 @@ app.put('/api/pedidos/:id/completar', async (req, res) => {
 app.post('/api/login', async (req, res) => {
     try {
         const { usuario, password } = req.body;
-        const { data: user, error } = await supabase.from('usuarios').select('*').eq('nombre', usuario).eq('pin_seguridad', password).single();
+        const { data: user, error } = await supabase
+            .from('usuarios').select('*').eq('nombre', usuario).eq('pin_seguridad', password).single();
         if (error || !user) return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
         res.json({ mensaje: '¡Bienvenido!', id: user.id, rol: user.rol, usuario: user.nombre });
     } catch (error) {
@@ -337,29 +337,34 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
+// --- TURNOS ---
 app.get('/api/turnos/activo', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('turnos_caja').select('*').eq('estado', 'Abierto').maybeSingle(); 
+        const { data, error } = await supabase.from('turnos_caja').select('*').eq('estado', 'Abierto').maybeSingle();
         if (error) throw error;
         res.json({ activo: !!data, turno: data });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post('/api/turnos/abrir', async (req, res) => {
     try {
         const { usuario_id, monto_base_apertura } = req.body;
-        const { data, error } = await supabase.from('turnos_caja').insert([{
-            usuario_id, monto_base_apertura, fecha_apertura: new Date().toISOString(), estado: 'Abierto'
-        }]).select().single();
+        const { data, error } = await supabase
+            .from('turnos_caja')
+            .insert([{ usuario_id, monto_base_apertura, fecha_apertura: new Date().toISOString(), estado: 'Abierto' }])
+            .select().single();
         if (error) throw error;
         res.json({ mensaje: 'Caja abierta con éxito', turno: data });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post('/api/turnos/cerrar', async (req, res) => {
     try {
         const { turno_id, efectivo_fisico_contado, notas_cierre } = req.body;
-        const gastos_caja = 0; 
         const { data: turno, error: errorTurno } = await supabase.from('turnos_caja').select('monto_base_apertura').eq('id', turno_id).single();
         if (errorTurno) throw errorTurno;
 
@@ -373,18 +378,27 @@ app.post('/api/turnos/cerrar', async (req, res) => {
             if (p.metodo_pago === 'QR') ventas_qr += p.total;
         });
 
-        const efectivo_teorico = turno.monto_base_apertura + ventas_efectivo - gastos_caja;
-        const descuadre = efectivo_fisico_contado - efectivo_teorico;
-
-        const { data: turnoCerrado, error: errorUpdate } = await supabase.from('turnos_caja').update({
-            fecha_cierre: new Date().toISOString(), estado: 'Cerrado', total_ventas_efectivo: ventas_efectivo,
-            total_ventas_transferencia: ventas_transferencia, total_ventas_qr: ventas_qr, total_gastos_caja: gastos_caja,
-            efectivo_teorico, efectivo_fisico_contado, descuadre, notas_cierre: notas_cierre || ''
-        }).eq('id', turno_id).select().single();
-        
+        const efectivo_teorico = turno.monto_base_apertura + ventas_efectivo;
+        const { data: turnoCerrado, error: errorUpdate } = await supabase
+            .from('turnos_caja')
+            .update({
+                fecha_cierre: new Date().toISOString(),
+                estado: 'Cerrado',
+                total_ventas_efectivo: ventas_efectivo,
+                total_ventas_transferencia: ventas_transferencia,
+                total_ventas_qr: ventas_qr,
+                total_gastos_caja: 0,
+                efectivo_teorico,
+                efectivo_fisico_contado,
+                descuadre: efectivo_fisico_contado - efectivo_teorico,
+                notas_cierre: notas_cierre || ''
+            })
+            .eq('id', turno_id).select().single();
         if (errorUpdate) throw errorUpdate;
         res.json({ mensaje: 'Turno cerrado', turno: turnoCerrado });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get('/api/turnos', async (req, res) => {
@@ -392,75 +406,178 @@ app.get('/api/turnos', async (req, res) => {
         const { data, error } = await supabase.from('turnos_caja').select('*').order('fecha_apertura', { ascending: false }).limit(30);
         if (error) throw error;
         res.json(data);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
+// --- PRODUCTOS E INVENTARIO ---
 app.put('/api/productos/:id/estado', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('productos').update({ disponible: req.body.disponible }).eq('id', req.params.id).select().single();
+        const { data, error } = await supabase
+            .from('productos').update({ disponible: req.body.disponible }).eq('id', req.params.id).select().single();
         if (error) throw error;
         res.json({ mensaje: 'Estado actualizado correctamente', producto: data });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get('/api/productos', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('productos').select(`
-            id, nombre_producto, categoria_id, disponible, controla_inventario, imagen,
-            producto_variantes (id, nombre_variante, precio, stock_actual, stock_minimo)
-        `);
+        const { data, error } = await supabase
+            .from('productos')
+            .select(`id, nombre_producto, categoria_id, disponible, controla_inventario, imagen, producto_variantes ( id, nombre_variante, precio, stock_actual, stock_minimo, codigo_barras )`);
         if (error) throw error;
         res.json(data);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post('/api/productos', async (req, res) => {
     try {
-        const { nombre_producto, categoria_id, disponible, controla_inventario, imagen, variantes } = req.body;
-        const { data: prodData, error: prodError } = await supabase.from('productos')
-            .insert([{ nombre_producto, categoria_id, disponible, controla_inventario, imagen }]).select().single();
-            
-        if (prodError) throw prodError;
-        
+        const { nombre_producto, categoria_id, nombre_categoria, disponible, controla_inventario, imagen, variantes } = req.body;
+        const nombreLimpio = (nombre_producto || '').trim();
+        let catId = parseInt(categoria_id, 10);
+        let categoriaCreada = null;
+
+        if ((!catId || isNaN(catId)) && nombre_categoria && nombre_categoria.trim()) {
+            const catLimpia = nombre_categoria.trim();
+            const { data: catsExistentes, error: errCats } = await supabase.from('categorias').select('id, nombre');
+            if (errCats) throw errCats;
+
+            const matchCat = (catsExistentes || []).find(
+                c => (c.nombre || '').trim().toLowerCase() === catLimpia.toLowerCase()
+            );
+
+            if (matchCat) {
+                catId = matchCat.id;
+            } else {
+                const { data: nuevaCat, error: errNuevaCat } = await supabase
+                    .from('categorias')
+                    .insert([{ nombre: catLimpia }])
+                    .select()
+                    .single();
+                if (errNuevaCat) throw errNuevaCat;
+                catId = nuevaCat.id;
+                categoriaCreada = nuevaCat;
+            }
+        }
+
+        if (!nombreLimpio || !catId) {
+            return res.status(400).json({ error: 'Nombre del producto y categoría son obligatorios' });
+        }
+
+        if (Array.isArray(variantes)) {
+            for (const v of variantes) {
+                const cod = (v.codigo_barras || '').trim();
+                if (cod) {
+                    const { data: codExistente } = await supabase
+                        .from('producto_variantes')
+                        .select('id, nombre_variante, productos ( nombre_producto )')
+                        .eq('codigo_barras', cod).maybeSingle();
+                    if (codExistente) {
+                        return res.status(409).json({
+                            error: `El código de barras "${cod}" ya pertenece a "${codExistente.productos?.nombre_producto || 'Producto'} (${codExistente.nombre_variante})".`
+                        });
+                    }
+                }
+            }
+        }
+
+        const { data: candidatos } = await supabase.from('productos').select('id, nombre_producto').eq('categoria_id', catId);
+        const maestroExistente = (candidatos || []).find(c => (c.nombre_producto || '').trim().toLowerCase() === nombreLimpio.toLowerCase());
+
+        let productoMaestro = maestroExistente;
+        let agrupado = false;
+
+        if (maestroExistente) {
+            agrupado = true;
+            const updateFields = {};
+            if (typeof disponible === 'boolean') updateFields.disponible = disponible;
+            if (typeof controla_inventario === 'boolean') updateFields.controla_inventario = controla_inventario;
+            if (imagen) updateFields.imagen = imagen;
+            if (Object.keys(updateFields).length > 0) {
+                await supabase.from('productos').update(updateFields).eq('id', maestroExistente.id);
+            }
+        } else {
+            const { data: prodData, error: prodError } = await supabase
+                .from('productos')
+                .insert([{
+                    nombre_producto: nombreLimpio,
+                    categoria_id: catId,
+                    disponible: disponible !== undefined ? disponible : true,
+                    controla_inventario: controla_inventario !== undefined ? controla_inventario : true,
+                    imagen: imagen || ''
+                }])
+                .select().single();
+            if (prodError) throw prodError;
+            productoMaestro = prodData;
+        }
+
+        let variantesCreadas = [];
         if (variantes && variantes.length > 0) {
-            const listaVariantes = variantes.map(v => ({
-                producto_id: prodData.id, nombre_variante: v.nombre_variante, precio: parseFloat(v.precio),
-                stock_actual: parseInt(v.stock_actual) || 0, stock_minimo: parseInt(v.stock_minimo) || 0, codigo_barras: v.codigo_barras || null
-            }));
-            const { error: varError } = await supabase.from('producto_variantes').insert(listaVariantes);
+            const { data: varData, error: varError } = await supabase
+                .from('producto_variantes')
+                .insert(variantes.map(v => ({
+                    producto_id: productoMaestro.id,
+                    nombre_variante: (v.nombre_variante || 'Única').trim(),
+                    precio: parseFloat(v.precio) || 0,
+                    stock_actual: parseInt(v.stock_actual, 10) || 0,
+                    stock_minimo: parseInt(v.stock_minimo, 10) || 0,
+                    codigo_barras: (v.codigo_barras || '').trim() || null
+                })))
+                .select();
             if (varError) throw varError;
-        }        
-        res.json({ mensaje: 'Producto y variantes creados con éxito' });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+            variantesCreadas = varData || [];
+        }
+
+        res.json({
+            mensaje: agrupado ? 'Variante agregada dentro del producto existente' : 'Producto y variantes creados con éxito',
+            agrupado,
+            categoria_id: catId,
+            categoria_creada: categoriaCreada,
+            producto: productoMaestro,
+            variantes: variantesCreadas
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post('/api/productos/masivo', async (req, res) => {
     try {
-        const productosCSV = req.body; 
-        for (let item of productosCSV) {
-            let { data: productoExistente, error: errorBusqueda } = await supabase.from('productos')
-                .select('id').eq('nombre_producto', item.nombre_producto.trim()).eq('categoria_id', parseInt(item.categoria_id)).maybeSingle();
+        for (const item of req.body) {
+            const nombreLimpio = (item.nombre_producto || '').trim();
+            const catId = parseInt(item.categoria_id, 10);
+            let { data: productoExistente } = await supabase
+                .from('productos').select('id').eq('nombre_producto', nombreLimpio).eq('categoria_id', catId).maybeSingle();
 
-            let idProductoMaestro;
-            if (productoExistente) {
-                idProductoMaestro = productoExistente.id;
-            } else {
-                const { data: prodData, error: prodError } = await supabase.from('productos').insert([{ 
-                    nombre_producto: item.nombre_producto.trim(), categoria_id: parseInt(item.categoria_id), 
-                    disponible: true, controla_inventario: true, imagen: '' 
-                }]).select().single();
+            let idProductoMaestro = productoExistente?.id;
+            if (!idProductoMaestro) {
+                const { data: prodData, error: prodError } = await supabase
+                    .from('productos')
+                    .insert([{ nombre_producto: nombreLimpio, categoria_id: catId, disponible: true, controla_inventario: true, imagen: '' }])
+                    .select().single();
                 if (prodError) throw prodError;
                 idProductoMaestro = prodData.id;
             }
 
             const { error: varError } = await supabase.from('producto_variantes').insert([{
-                producto_id: idProductoMaestro, nombre_variante: item.nombre_variante || 'Única', precio: parseFloat(item.precio),
-                stock_actual: parseInt(item.stock_actual) || 0, stock_minimo: parseInt(item.stock_minimo) || 0, codigo_barras: item.codigo_barras || null
+                producto_id: idProductoMaestro,
+                nombre_variante: item.nombre_variante || 'Única',
+                precio: parseFloat(item.precio),
+                stock_actual: parseInt(item.stock_actual, 10) || 0,
+                stock_minimo: parseInt(item.stock_minimo, 10) || 0,
+                codigo_barras: item.codigo_barras || null
             }]);
             if (varError) throw varError;
         }
         res.json({ mensaje: '¡Carga masiva procesada y agrupada correctamente!' });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.delete('/api/productos/:id', async (req, res) => {
@@ -469,34 +586,296 @@ app.delete('/api/productos/:id', async (req, res) => {
         const { error } = await supabase.from('productos').delete().eq('id', req.params.id);
         if (error) throw error;
         res.json({ mensaje: 'Producto eliminado' });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
+// --- PROVEEDORES Y COMPRAS ---
+app.get('/api/proveedores', async (req, res) => {
+    try {
+        const { data, error } = await supabase.from('proveedores').select('*').order('nombre', { ascending: true });
+        if (error) throw error;
+        res.json(data);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.post('/api/proveedores', async (req, res) => {
+    try {
+        const { nombre, nit_documento, telefono, contacto } = req.body;
+        if (!nombre || !nombre.trim()) return res.status(400).json({ error: 'El nombre del proveedor es obligatorio' });
+
+        const { data, error } = await supabase
+            .from('proveedores')
+            .insert([{
+                nombre: nombre.trim(),
+                nit_documento: (nit_documento || '').trim() || null,
+                telefono: (telefono || '').trim() || null,
+                contacto: (contacto || '').trim() || null,
+                activo: true
+            }])
+            .select().single();
+        if (error) throw error;
+        res.json({ mensaje: 'Proveedor creado con éxito', proveedor: data });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.put('/api/proveedores/:id', async (req, res) => {
+    try {
+        const { nombre, nit_documento, telefono, contacto, activo } = req.body;
+        const updatePayload = {};
+        if (nombre !== undefined) updatePayload.nombre = nombre.trim();
+        if (nit_documento !== undefined) updatePayload.nit_documento = (nit_documento || '').trim() || null;
+        if (telefono !== undefined) updatePayload.telefono = (telefono || '').trim() || null;
+        if (contacto !== undefined) updatePayload.contacto = (contacto || '').trim() || null;
+        if (activo !== undefined) updatePayload.activo = !!activo;
+
+        const { data, error } = await supabase.from('proveedores').update(updatePayload).eq('id', req.params.id).select().single();
+        if (error) throw error;
+        res.json({ mensaje: 'Proveedor actualizado', proveedor: data });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get('/api/compras', async (req, res) => {
+    try {
+        const { data, error } = await supabase
+            .from('compras')
+            .select(`id, proveedor_id, numero_factura, fecha_compra, fecha_actualizacion, total_compra, observaciones, proveedores ( id, nombre, nit_documento )`)
+            .order('fecha_compra', { ascending: false }).limit(100);
+        if (error) throw error;
+        res.json(data);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get('/api/compras/:id', async (req, res) => {
+    try {
+        const { data: compra, error } = await supabase
+            .from('compras')
+            .select(`
+                id, proveedor_id, numero_factura, fecha_compra, fecha_actualizacion, total_compra, observaciones,
+                proveedores ( id, nombre, nit_documento ),
+                detalle_compras (
+                    id, producto_variante_id, codigo_barras, cantidad, costo_unitario, subtotal,
+                    producto_variantes ( id, nombre_variante, stock_actual, codigo_barras, productos ( id, nombre_producto, categoria_id ) )
+                )
+            `)
+            .eq('id', req.params.id).single();
+        if (error || !compra) return res.status(404).json({ error: 'Compra no encontrada' });
+        res.json(compra);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.post('/api/compras', async (req, res) => {
+    try {
+        const { proveedor_id, numero_factura, fecha_compra, observaciones, usuario_id, detalles } = req.body;
+        if (!proveedor_id) return res.status(400).json({ error: 'Debes seleccionar un proveedor' });
+        if (!Array.isArray(detalles) || detalles.length === 0) return res.status(400).json({ error: 'La compra debe incluir al menos un producto' });
+
+        let totalCompra = 0;
+        const lineasValidas = [];
+        for (const item of detalles) {
+            const cant = parseInt(item.cantidad, 10);
+            const costo = parseFloat(item.costo_unitario) || 0;
+            if (!item.producto_variante_id || isNaN(cant) || cant <= 0) {
+                return res.status(400).json({ error: 'Cada ítem de compra requiere variante y cantidad mayor a 0' });
+            }
+            const subtotal = cant * costo;
+            totalCompra += subtotal;
+            lineasValidas.push({
+                producto_variante_id: parseInt(item.producto_variante_id, 10),
+                codigo_barras: (item.codigo_barras || '').trim() || null,
+                cantidad: cant,
+                costo_unitario: costo,
+                subtotal
+            });
+        }
+
+        const fechaMov = fecha_compra ? new Date(fecha_compra).toISOString() : new Date().toISOString();
+        const { data: compraCreada, error: errCompra } = await supabase
+            .from('compras')
+            .insert([{
+                proveedor_id: parseInt(proveedor_id, 10),
+                numero_factura: (numero_factura || '').trim() || null,
+                fecha_compra: fechaMov,
+                total_compra: totalCompra,
+                observaciones: observaciones || '',
+                usuario_id: usuario_id || null
+            }])
+            .select().single();
+        if (errCompra) throw errCompra;
+
+        const { error: errDet } = await supabase
+            .from('detalle_compras')
+            .insert(lineasValidas.map(l => ({ ...l, compra_id: compraCreada.id })));
+        if (errDet) throw errDet;
+
+        for (const linea of lineasValidas) {
+            const { data: variante, error: errVar } = await supabase
+                .from('producto_variantes').select('stock_actual, codigo_barras').eq('id', linea.producto_variante_id).single();
+            if (errVar) throw errVar;
+
+            const updateVar = { stock_actual: (parseInt(variante.stock_actual, 10) || 0) + linea.cantidad };
+            if (!variante.codigo_barras && linea.codigo_barras) updateVar.codigo_barras = linea.codigo_barras;
+
+            await supabase.from('producto_variantes').update(updateVar).eq('id', linea.producto_variante_id);
+            await supabase.from('kardex_inventario').insert([{
+                variante_id: linea.producto_variante_id,
+                tipo_movimiento: 'Entrada',
+                cantidad: linea.cantidad,
+                fecha_hora: fechaMov,
+                motivo: `Compra #${compraCreada.id}${compraCreada.numero_factura ? ' (Fact. ' + compraCreada.numero_factura + ')' : ''}`,
+                compra_id: compraCreada.id
+            }]);
+        }
+
+        res.json({ mensaje: '¡Compra registrada e inventario actualizado!', compra: compraCreada });
+    } catch (error) {
+        console.error("Error al registrar compra:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.put('/api/compras/:id', async (req, res) => {
+    try {
+        const compraId = parseInt(req.params.id, 10);
+        const { proveedor_id, numero_factura, fecha_compra, observaciones, detalles } = req.body;
+        if (!proveedor_id) return res.status(400).json({ error: 'Debes seleccionar un proveedor' });
+        if (!Array.isArray(detalles) || detalles.length === 0) return res.status(400).json({ error: 'La compra debe incluir al menos un producto' });
+
+        const { data: compraExistente, error: errExiste } = await supabase.from('compras').select('id').eq('id', compraId).single();
+        if (errExiste || !compraExistente) return res.status(404).json({ error: 'Compra no encontrada' });
+
+        const { data: detallesAnteriores, error: errAnt } = await supabase
+            .from('detalle_compras').select('producto_variante_id, cantidad').eq('compra_id', compraId);
+        if (errAnt) throw errAnt;
+
+        const anteriorPorVariante = new Map();
+        for (const d of (detallesAnteriores || [])) {
+            anteriorPorVariante.set(d.producto_variante_id, (anteriorPorVariante.get(d.producto_variante_id) || 0) + (parseInt(d.cantidad, 10) || 0));
+        }
+
+        const nuevoPorVariante = new Map();
+        let totalCompra = 0;
+        const lineasValidas = [];
+        for (const item of detalles) {
+            const varId = parseInt(item.producto_variante_id, 10);
+            const cant = parseInt(item.cantidad, 10);
+            const costo = parseFloat(item.costo_unitario) || 0;
+            if (!varId || isNaN(cant) || cant <= 0) return res.status(400).json({ error: 'Cada ítem requiere variante y cantidad mayor a 0' });
+
+            const subtotal = cant * costo;
+            totalCompra += subtotal;
+            nuevoPorVariante.set(varId, (nuevoPorVariante.get(varId) || 0) + cant);
+            lineasValidas.push({
+                compra_id: compraId,
+                producto_variante_id: varId,
+                codigo_barras: (item.codigo_barras || '').trim() || null,
+                cantidad: cant,
+                costo_unitario: costo,
+                subtotal
+            });
+        }
+
+        const todasVariantes = new Set([...anteriorPorVariante.keys(), ...nuevoPorVariante.keys()]);
+        for (const varId of todasVariantes) {
+            const delta = (nuevoPorVariante.get(varId) || 0) - (anteriorPorVariante.get(varId) || 0);
+            if (delta < 0) {
+                const { data: varInfo } = await supabase
+                    .from('producto_variantes').select('stock_actual, nombre_variante, productos ( nombre_producto )').eq('id', varId).single();
+                const stockActual = parseInt(varInfo?.stock_actual, 10) || 0;
+                if (stockActual + delta < 0) {
+                    return res.status(409).json({
+                        error: `No se puede reducir la compra de "${varInfo?.productos?.nombre_producto || 'Producto'} (${varInfo?.nombre_variante || ''})": stock actual (${stockActual}) menor al ajuste (${Math.abs(delta)}).`
+                    });
+                }
+            }
+        }
+
+        const ahoraIso = new Date().toISOString();
+        const updateCompraPayload = {
+            proveedor_id: parseInt(proveedor_id, 10),
+            numero_factura: (numero_factura || '').trim() || null,
+            total_compra: totalCompra,
+            observaciones: observaciones || '',
+            fecha_actualizacion: ahoraIso
+        };
+        if (fecha_compra) updateCompraPayload.fecha_compra = new Date(fecha_compra).toISOString();
+
+        const { data: compraActualizada, error: errUpdCompra } = await supabase
+            .from('compras').update(updateCompraPayload).eq('id', compraId).select().single();
+        if (errUpdCompra) throw errUpdCompra;
+
+        const { error: errDelDet } = await supabase.from('detalle_compras').delete().eq('compra_id', compraId);
+        if (errDelDet) throw errDelDet;
+        const { error: errInsDet } = await supabase.from('detalle_compras').insert(lineasValidas);
+        if (errInsDet) throw errInsDet;
+
+        const factLabel = compraActualizada.numero_factura ? ` (Fact. ${compraActualizada.numero_factura})` : '';
+        for (const varId of todasVariantes) {
+            const delta = (nuevoPorVariante.get(varId) || 0) - (anteriorPorVariante.get(varId) || 0);
+            if (delta !== 0) {
+                const { data: varInfo } = await supabase.from('producto_variantes').select('stock_actual').eq('id', varId).single();
+                const nuevoStock = (parseInt(varInfo?.stock_actual, 10) || 0) + delta;
+                await supabase.from('producto_variantes').update({ stock_actual: nuevoStock }).eq('id', varId);
+                await supabase.from('kardex_inventario').insert([{
+                    variante_id: varId,
+                    tipo_movimiento: delta > 0 ? 'Entrada' : 'Salida',
+                    cantidad: Math.abs(delta),
+                    fecha_hora: ahoraIso,
+                    motivo: `Ajuste edición Compra #${compraId}${factLabel} (${delta > 0 ? '+' + delta : delta} uds)`,
+                    compra_id: compraId
+                }]);
+            }
+        }
+
+        res.json({ mensaje: '¡Compra editada e inventario ajustado con éxito!', compra: compraActualizada });
+    } catch (error) {
+        console.error("Error al editar compra:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// --- KARDEX, GASTOS, REPORTES Y FIDELIZACIÓN ---
 app.post('/api/inventario/ingreso', async (req, res) => {
     try {
         const { variante_id, cantidad, motivo } = req.body;
         const { data: variante, error: errorVar } = await supabase.from('producto_variantes').select('stock_actual').eq('id', variante_id).single();
         if (errorVar) throw errorVar;
-        
-        const nuevoStock = (variante.stock_actual || 0) + parseInt(cantidad);
-        await supabase.from('producto_variantes').update({ stock_actual: nuevoStock }).eq('id', variante_id);
-        const { error: errorKardex } = await supabase.from('kardex_inventario').insert([{
-            variante_id: variante_id, tipo_movimiento: 'Entrada', cantidad: parseInt(cantidad), motivo: motivo || 'Ingreso de mercancía'
-        }]);
 
+        const nuevoStock = (parseInt(variante.stock_actual, 10) || 0) + parseInt(cantidad, 10);
+        await supabase.from('producto_variantes').update({ stock_actual: nuevoStock }).eq('id', variante_id);
+
+        const { error: errorKardex } = await supabase.from('kardex_inventario').insert([{
+            variante_id, tipo_movimiento: 'Entrada', cantidad: parseInt(cantidad, 10), motivo: motivo || 'Ingreso de mercancía a bodega'
+        }]);
         if (errorKardex) throw errorKardex;
         res.json({ mensaje: '¡Inventario actualizado con éxito!', nuevoStock });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get('/api/kardex', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('kardex_inventario').select(`
-            id, tipo_movimiento, cantidad, fecha_hora, motivo, producto_variantes ( nombre_variante, productos ( nombre_producto ) )
-        `).order('fecha_hora', { ascending: false }).limit(50); 
+        const { data, error } = await supabase
+            .from('kardex_inventario')
+            .select(`id, tipo_movimiento, cantidad, fecha_hora, motivo, compra_id, producto_variantes ( nombre_variante, productos ( nombre_producto ) )`)
+            .order('fecha_hora', { ascending: false }).limit(50);
         if (error) throw error;
         res.json(data);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get('/api/gastos', async (req, res) => {
@@ -504,39 +883,45 @@ app.get('/api/gastos', async (req, res) => {
         const { data, error } = await supabase.from('gastos').select('*').order('fecha_hora', { ascending: false });
         if (error) throw error;
         res.json(data);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post('/api/gastos', async (req, res) => {
     try {
         const { turno_id, fecha_hora, categoria_gasto, descripcion, monto, usuario_id } = req.body;
-        const { data, error } = await supabase.from('gastos').insert([{ 
-            turno_id: turno_id || null, fecha_hora: fecha_hora || new Date().toISOString(), categoria_gasto: categoria_gasto || 'Otros', 
-            descripcion: descripcion || '', monto: monto, usuario_id: usuario_id || null 
-        }]).select().single();
+        const { data, error } = await supabase
+            .from('gastos')
+            .insert([{ turno_id: turno_id || null, fecha_hora: fecha_hora || new Date().toISOString(), categoria_gasto: categoria_gasto || 'Otros', descripcion: descripcion || '', monto, usuario_id: usuario_id || null }])
+            .select().single();
         if (error) throw error;
         res.json({ mensaje: '¡Gasto registrado con éxito!', gasto: data });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get('/api/reportes/dashboard', async (req, res) => {
     try {
-        const { inicio, fin } = req.query; 
-        const { data: pedidos, error: errPedidos } = await supabase.from('pedidos').select(`
-            id, fecha_hora, total, estado,
-            detalle_pedidos ( cantidad, subtotal, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )
-        `).gte('fecha_hora', inicio).lte('fecha_hora', fin).neq('estado', 'Cancelado');                   
+        const { inicio, fin } = req.query;
+        const { data: pedidos, error: errPedidos } = await supabase
+            .from('pedidos')
+            .select(`id, fecha_hora, total, estado, detalle_pedidos ( cantidad, subtotal, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )`)
+            .gte('fecha_hora', inicio).lte('fecha_hora', fin).neq('estado', 'Cancelado');
         if (errPedidos) throw errPedidos;
 
-        let ventasTotales = 0, ventasPorHora = Array(24).fill(0), ventasPorDia = { 'Domingo':0, 'Lunes':0, 'Martes':0, 'Miércoles':0, 'Jueves':0, 'Viernes':0, 'Sábado':0 };
+        let ventasTotales = 0;
+        const ventasPorHora = Array(24).fill(0);
+        const ventasPorDia = { 'Domingo': 0, 'Lunes': 0, 'Martes': 0, 'Miércoles': 0, 'Jueves': 0, 'Viernes': 0, 'Sábado': 0 };
         const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-        let rankingProductos = {};
+        const rankingProductos = {};
 
         pedidos.forEach(p => {
             ventasTotales += parseFloat(p.total);
-            const fechaColombia = new Date(new Date(p.fecha_hora).getTime() - (5 * 60 * 60 * 1000));
-            ventasPorHora[fechaColombia.getUTCHours()] += 1; 
-            ventasPorDia[diasSemana[fechaColombia.getUTCDay()]] += 1;
+            const fechaCol = new Date(new Date(p.fecha_hora).getTime() - (5 * 60 * 60 * 1000));
+            ventasPorHora[fechaCol.getUTCHours()] += 1;
+            ventasPorDia[diasSemana[fechaCol.getUTCDay()]] += 1;
 
             p.detalle_pedidos.forEach(d => {
                 const cat = d.producto_variantes?.productos?.categoria_id;
@@ -547,30 +932,37 @@ app.get('/api/reportes/dashboard', async (req, res) => {
             });
         });
 
-        const rankingArray = Object.keys(rankingProductos).map(k => ({ nombre: k, ...rankingProductos[k] })).sort((a, b) => b.cantidad - a.cantidad);
-        const { data: inventario, error: errInv } = await supabase.from('producto_variantes').select(`
-            stock_actual, stock_minimo, nombre_variante, productos ( nombre_producto, categoria_id, controla_inventario )
-        `);
+        const rankingArray = Object.keys(rankingProductos)
+            .map(k => ({ nombre: k, ...rankingProductos[k] }))
+            .sort((a, b) => b.cantidad - a.cantidad);
+
+        const { data: inventario, error: errInv } = await supabase
+            .from('producto_variantes')
+            .select(`stock_actual, stock_minimo, nombre_variante, productos ( nombre_producto, categoria_id, controla_inventario )`);
         if (errInv) throw errInv;
 
         res.json({
-            totalIngresos: ventasTotales, totalPedidos: pedidos.length, ventasPorHora, ventasPorDia,
-            rankingProductos: rankingArray, inventario: inventario.filter(i => i.productos && i.productos.controla_inventario)
+            totalIngresos: ventasTotales,
+            totalPedidos: pedidos.length,
+            ventasPorHora,
+            ventasPorDia,
+            rankingProductos: rankingArray,
+            inventario: inventario.filter(i => i.productos?.controla_inventario)
         });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        console.error("Error en Dashboard:", error);
+        res.status(500).json({ error: error.message });
+    }
 });
-
-// ==========================================
-// --- NUEVAS RUTAS DE FIDELIZACIÓN ---
-// ==========================================
 
 app.get('/api/clientes/todos', async (req, res) => {
     try {
-        const { data: clientes, error } = await supabase.from('clientes')
-            .select('celular, nombre, fecha_nacimiento');
+        const { data, error } = await supabase.from('clientes').select('celular, nombre, fecha_nacimiento');
         if (error) throw error;
-        res.json(clientes);
-    } catch (error) { res.status(500).json({ error: 'Error al consultar clientes' }); }
+        res.json(data);
+    } catch (error) {
+        res.status(500).json({ error: 'Error al consultar clientes' });
+    }
 });
 
 app.get('/api/clientes/:celular', async (req, res) => {
@@ -578,25 +970,33 @@ app.get('/api/clientes/:celular', async (req, res) => {
         const { data: cliente, error } = await supabase.from('clientes').select('nombre, cantidad_stickers').eq('celular', req.params.celular).single();
         if (error || !cliente) return res.json({ existe: false, cantidad_stickers: 0, nombre: null });
         res.json({ existe: true, cantidad_stickers: cliente.cantidad_stickers, nombre: cliente.nombre });
-    } catch (error) { res.status(500).json({ error: 'Error interno del servidor' }); }
+    } catch (error) {
+        res.status(500).json({ error: 'Error interno del servidor' });
+    }
 });
 
 app.get('/api/clientes/:celular/premios-disponibles', async (req, res) => {
     try {
-        const celular = req.params.celular;
-        const { data: cliente } = await supabase.from('clientes').select('cantidad_stickers').eq('celular', celular).single();
+        const { data: cliente } = await supabase.from('clientes').select('cantidad_stickers').eq('celular', req.params.celular).single();
         if (!cliente) return res.json({ stickers: 0, premios: [] });
 
-        const { data: premios } = await supabase.from('premios_fidelizacion').select(`
-            id, costo_stickers, variante_id_referencia, producto_variantes ( nombre_variante, productos ( nombre_producto ) )
-        `).eq('estado', true).lte('costo_stickers', cliente.cantidad_stickers).order('costo_stickers', { ascending: false });
+        const { data: premios } = await supabase
+            .from('premios_fidelizacion')
+            .select(`id, costo_stickers, variante_id_referencia, producto_variantes ( nombre_variante, productos ( nombre_producto ) )`)
+            .eq('estado', true).lte('costo_stickers', cliente.cantidad_stickers).order('costo_stickers', { ascending: false });
 
-        const premiosFormateados = (premios || []).map(p => ({
-            id: p.id, costo_stickers: p.costo_stickers, variante_id_referencia: p.variante_id_referencia,
-            nombre_premio: `${p.producto_variantes?.productos?.nombre_producto || 'Producto'} (${p.producto_variantes?.nombre_variante || 'Variante'})`
-        }));
-        res.json({ stickers: cliente.cantidad_stickers, premios: premiosFormateados });
-    } catch (error) { res.status(500).json({ error: 'Error interno' }); }
+        res.json({
+            stickers: cliente.cantidad_stickers,
+            premios: (premios || []).map(p => ({
+                id: p.id,
+                costo_stickers: p.costo_stickers,
+                variante_id_referencia: p.variante_id_referencia,
+                nombre_premio: `${p.producto_variantes?.productos?.nombre_producto || 'Producto'} (${p.producto_variantes?.nombre_variante || 'Variante'})`
+            }))
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error interno' });
+    }
 });
 
 app.get('/api/clientes/:celular/perfil', async (req, res) => {
@@ -604,12 +1004,22 @@ app.get('/api/clientes/:celular/perfil', async (req, res) => {
         const { data: cliente } = await supabase.from('clientes').select('nombre, fecha_nacimiento, cantidad_stickers').eq('celular', req.params.celular).single();
         if (!cliente) return res.json({ existe: false });
 
-        const { data: premios } = await supabase.from('premios_fidelizacion').select('costo_stickers, producto_variantes(nombre_variante, productos(nombre_producto))').eq('estado', true).order('costo_stickers', { ascending: true });
-        const premiosFormateados = (premios || []).map(p => ({
-            costos: p.costo_stickers, nombre: `${p.producto_variantes.productos.nombre_producto} (${p.producto_variantes.nombre_variante})`
-        }));
-        res.json({ existe: true, ...cliente, premios: premiosFormateados });
-    } catch (error) { res.status(500).json({ error: 'Error' }); }
+        const { data: premios } = await supabase
+            .from('premios_fidelizacion')
+            .select('costo_stickers, producto_variantes(nombre_variante, productos(nombre_producto))')
+            .eq('estado', true).order('costo_stickers', { ascending: true });
+
+        res.json({
+            existe: true,
+            ...cliente,
+            premios: (premios || []).map(p => ({
+                costos: p.costo_stickers,
+                nombre: `${p.producto_variantes.productos.nombre_producto} (${p.producto_variantes.nombre_variante})`
+            }))
+        });
+    } catch (error) {
+        res.status(500).json({ error: 'Error' });
+    }
 });
 
 app.put('/api/clientes/:celular', async (req, res) => {
@@ -619,26 +1029,30 @@ app.put('/api/clientes/:celular', async (req, res) => {
         const { data: cliente } = await supabase.from('clientes').select('nombre, cantidad_stickers').eq('celular', celular).single();
 
         let nuevosStickers = cliente.cantidad_stickers;
-        let ganoSticker = (!cliente.nombre && nombre && nombre.trim() !== '');
-        if (ganoSticker) nuevosStickers += 1;
+        let ganoSticker = false;
+        if (!cliente.nombre && nombre && nombre.trim() !== '') {
+            nuevosStickers += 1;
+            ganoSticker = true;
+        }
 
         await supabase.from('clientes').update({ nombre, fecha_nacimiento, cantidad_stickers: nuevosStickers }).eq('celular', celular);
         res.json({ success: true, ganoSticker, totalStickers: nuevosStickers });
-    } catch (error) { res.status(500).json({ error: 'Error interno' }); }
+    } catch (error) {
+        res.status(500).json({ error: 'Error interno' });
+    }
 });
-
-// ==========================================
-// --- RUTAS ADMIN PREMIOS ---
-// ==========================================
 
 app.get('/api/admin/premios', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('premios_fidelizacion').select(`
-            id, costo_stickers, estado, producto_variantes ( nombre_variante, productos ( nombre_producto ) )
-        `).order('id', { ascending: true });
+        const { data, error } = await supabase
+            .from('premios_fidelizacion')
+            .select(`id, costo_stickers, estado, producto_variantes ( nombre_variante, productos ( nombre_producto ) )`)
+            .order('id', { ascending: true });
         if (error) throw error;
         res.json(data);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.put('/api/admin/premios/:id', async (req, res) => {
@@ -646,30 +1060,35 @@ app.put('/api/admin/premios/:id', async (req, res) => {
         const { error } = await supabase.from('premios_fidelizacion').update({ estado: req.body.estado }).eq('id', req.params.id);
         if (error) throw error;
         res.json({ success: true });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.get('/api/admin/historial-canjes', async (req, res) => {
     try {
-        const { data, error } = await supabase.from('historial_canjes').select(`
-            id, fecha_canje, celular_cliente, turno_id, premios_fidelizacion ( producto_variantes ( nombre_variante, productos ( nombre_producto ) ) )
-        `).order('fecha_canje', { ascending: false }).limit(100);
+        const { data, error } = await supabase
+            .from('historial_canjes')
+            .select(`id, fecha_canje, celular_cliente, turno_id, premios_fidelizacion ( producto_variantes ( nombre_variante, productos ( nombre_producto ) ) )`)
+            .order('fecha_canje', { ascending: false }).limit(100);
         if (error) throw error;
         res.json(data);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 app.post('/api/admin/premios', async (req, res) => {
     try {
-        const { error } = await supabase.from('premios_fidelizacion').insert([{ 
-            variante_id_referencia: req.body.variante_id, costo_stickers: req.body.costo_stickers, estado: true 
-        }]);
+        const { variante_id, costo_stickers } = req.body;
+        const { error } = await supabase.from('premios_fidelizacion').insert([{ variante_id_referencia: variante_id, costo_stickers, estado: true }]);
         if (error) throw error;
         res.json({ success: true });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
-// --- INICIO DEL SERVIDOR ---
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
     console.log(`🚀 Servidor y Tiempo Real corriendo a máxima velocidad en el puerto ${PORT}`);
