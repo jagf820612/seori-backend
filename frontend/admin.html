@@ -4,32 +4,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Seori - Panel de Administración</title>
-<!-- 1. El ícono para Android (Chrome) -->
+    <!-- 1. El ícono para Android (Chrome) -->
     <link rel="icon" type="image/png" href="img/logo-seori.png">
-    
+
     <!-- 2. El ícono para iPhone (Safari) -->
     <link rel="apple-touch-icon" href="img/logo-seori.png">
     <meta name="apple-mobile-web-app-title" content="Seori">
-    
+
     <!-- 3. Hacer que se comporte como App (quita la barra de direcciones) -->
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    
+
     <!-- 4. Poner la barra de batería/hora del celular de color oscuro -->
     <meta name="theme-color" content="#111111">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    
+
     <!-- 5. Conectar el archivo Manifest (Paso 2) -->
     <link rel="manifest" href="manifest.json">
 
-
-<style>
+    <style>
         * { box-sizing: border-box; }
-        body { 
-            background-color: #f8f9fa; 
-            font-family: 'Segoe UI', sans-serif; 
-            padding: 30px; 
-            color: #111111; 
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', sans-serif;
+            padding: 30px;
+            color: #111111;
             margin: 0;
         }
         .header-container {
@@ -44,33 +43,138 @@
         .header-container h1 { margin: 0; font-size: 24px; color: #111111; }
         .logo-pequeno { height: 35px; width: auto; object-fit: contain; }
         .subtitulo { text-align: center; color: #555555; margin-bottom: 40px; }
-        
-        .menu-grid { 
-            display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; 
-            max-width: 900px; margin: 0 auto; 
+
+        .menu-grid {
+            display: flex; justify-content: center; gap: 20px; flex-wrap: wrap;
+            max-width: 900px; margin: 0 auto;
         }
-        .card { 
-            background: white; padding: 30px; border-radius: 8px; width: 260px; 
-            box-shadow: 0 4px 12px rgba(0,0,0,0.03); text-decoration: none; color: #111111; 
+        .card {
+            background: white; padding: 30px; border-radius: 8px; width: 260px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03); text-decoration: none; color: #111111;
             transition: transform 0.2s, box-shadow 0.2s; border: 1px solid #e0e0e0;
             border-top: 4px solid #111111; text-align: left; position: relative;
+            cursor: pointer;
         }
         .card:hover { transform: translateY(-3px); box-shadow: 0 6px 15px rgba(0,0,0,0.06); }
         .card h2 { margin: 0 0 10px 0; font-size: 18px; color: #111111; }
         .card p { margin: 0; color: #666666; font-size: 13px; }
-        
-        .btn-salir { 
-            display: block; width: 200px; margin: 50px auto 0; padding: 12px; 
-            background: #111111; color: white; border: none; border-radius: 6px; 
+
+        .vista-modulo {
+            display: none;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .barra-volver {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        .panel-box {
+            background: white;
+            padding: 24px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+            margin-bottom: 20px;
+        }
+        .panel-box h2, .panel-box h3 {
+            margin: 0 0 14px 0;
+            font-size: 18px;
+            font-weight: 700;
+            color: #111111;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+            align-items: center;
+        }
+        .form-row input, .form-row select {
+            padding: 9px 11px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #111111;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-row input:focus, .form-row select:focus {
+            border-color: #111111;
+        }
+        .btn-accion {
+            padding: 9px 14px;
+            background: #111111;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+        .btn-accion:hover { background: #333333; }
+        .btn-secundario {
+            background: #ffffff;
+            color: #111111;
+            border: 1px solid #d0d0d0;
+        }
+        .btn-secundario:hover { background: #f3f4f6; }
+
+        .tabla-admin {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+        .tabla-admin th, .tabla-admin td {
+            border: 1px solid #e5e5e5;
+            padding: 8px 10px;
+            text-align: left;
+        }
+        .tabla-admin th {
+            background: #f8f9fa;
+            color: #111111;
+            font-weight: 600;
+        }
+
+        .sugerencias-cat {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .chip-sugerencia {
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #f3f4f6;
+            border: 1px solid #d8d8d8;
+            color: #111111;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .chip-sugerencia:hover {
+            background: #e5e7eb;
+        }
+
+        .btn-salir {
+            display: block; width: 200px; margin: 50px auto 0; padding: 12px;
+            background: #111111; color: white; border: none; border-radius: 6px;
             cursor: pointer; font-weight: 600; font-size: 14px; transition: background 0.2s;
         }
         .btn-salir:hover { background: #333333; }
-        
+
         /* ESTILOS DEL MODAL DE ESCÁNER */
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center; }
-        .modal-box { background: white; width: 400px; padding: 25px; border-radius: 8px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
-        .btn-guardar-ingreso { padding: 10px; background: #27ae60; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; flex: 1; }
-        .btn-cancelar { padding: 10px; background: #e74c3c; color: white; border: none; border-radius: 4px; cursor: pointer; flex: 1; }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.65); z-index: 9999; justify-content: center; align-items: center; padding: 15px; }
+        .modal-box { background: white; width: 420px; max-width: 100%; padding: 24px; border-radius: 8px; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,0.2); border: 1px solid #e0e0e0; }
+        .btn-guardar-ingreso { padding: 10px 14px; background: #111111; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; flex: 1; }
+        .btn-guardar-ingreso:hover { background: #333333; }
+        .btn-cancelar { padding: 10px 14px; background: #ffffff; color: #111111; border: 1px solid #d0d0d0; border-radius: 6px; cursor: pointer; font-weight: 600; flex: 1; }
+        .btn-cancelar:hover { background: #f3f4f6; }
     </style>
 </head>
 <body>
@@ -79,56 +183,166 @@
         <h1>⚙️ Panel de Administración</h1>
         <img src="img/logo-seori.png" alt="Seori Logo" class="logo-pequeno">
     </div>
-    
-    <p class="subtitulo">Bienvenido, <span id="nombre-admin" style="font-weight: 600;"></span><br>
-    <small>💡 Tip: En esta pantalla puedes usar la pistola de códigos para ingresar mercancía rápido.</small></p>
 
-    <div class="menu-grid">
-        <a href="dashboard.html" class="card" style="border-top-color: #9b59b6;">
-            <h2>📈 Analítica y Reportes</h2>
-            <p>Gráficas, productos más vendidos, horas pico y estado del inventario.</p>
-        </a>
+    <div id="vista-menu-principal">
+        <p class="subtitulo">Bienvenido, <span id="nombre-admin" style="font-weight: 600;"></span><br>
+        <small>💡 Tip: En esta pantalla puedes usar la pistola de códigos para ingresar mercancía rápido.</small></p>
 
-        <a href="cierre.html" class="card">
-            <h2>📊 Cuadre de Caja</h2>
-            <p>Ventas del día, métodos de pago y auditoría de turnos.</p>
-        </a>
-        
-        <a href="inventario.html" class="card">
-            <h2>📦 Inventario</h2>
-            <p>Control de productos, variantes, precios y disponibilidad.</p>
-        </a>
+        <div class="menu-grid">
+            <a href="dashboard.html" class="card" style="border-top-color: #9b59b6;">
+                <h2>📈 Analítica y Reportes</h2>
+                <p>Gráficas, productos más vendidos, horas pico y estado del inventario.</p>
+            </a>
 
-        <a href="gastos.html" class="card">
-            <h2>💸 Gastos</h2>
-            <p>Registro de salidas de dinero e insumos operativos.</p>
-        </a>
+            <a href="cierre.html" class="card">
+                <h2>📊 Cuadre de Caja</h2>
+                <p>Ventas del día, métodos de pago y auditoría de turnos.</p>
+            </a>
 
-        <!-- NUEVA TARJETA PARA EL KARDEX -->
-        <a href="kardex.html" class="card" style="border-top-color: #3498db;">
-            <h2>📋 Kardex y Escáner</h2>
-            <p>Libro de entradas y salidas. Conecta tu pistola aquí.</p>
-        </a>
-        <!-- NUEVA TARJETA PARA FIDELIZACIÓN -->
-        <a href="fidelizacion-admin.html" class="card" style="border-top-color: #f1c40f;">
-            <h2>🎁 Fidelización y Premios</h2>
-            <p>Gestiona los premios, activa recompensas y revisa el historial de canjes.</p>
-        </a>
+            <a href="inventario.html" class="card">
+                <h2>📦 Inventario</h2>
+                <p>Control de productos, variantes, precios y disponibilidad.</p>
+            </a>
+
+            <a href="gastos.html" class="card">
+                <h2>💸 Gastos</h2>
+                <p>Registro de salidas de dinero e insumos operativos.</p>
+            </a>
+
+            <a href="kardex.html" class="card" style="border-top-color: #3498db;">
+                <h2>📋 Kardex y Escáner</h2>
+                <p>Libro de entradas y salidas. Conecta tu pistola aquí.</p>
+            </a>
+
+            <a href="fidelizacion-admin.html" class="card" style="border-top-color: #f1c40f;">
+                <h2>🎁 Fidelización y Premios</h2>
+                <p>Gestiona los premios, activa recompensas y revisa el historial de canjes.</p>
+            </a>
+
+            <div id="tarjeta-proveedores" class="card" style="border-top-color: #2ecc71;" onclick="abrirModuloAdmin('proveedores')">
+                <h2>🏭 Proveedores</h2>
+                <p>Registra y administra los proveedores de mercancía.</p>
+            </div>
+
+            <div id="tarjeta-compras" class="card" style="border-top-color: #e67e22;" onclick="abrirModuloAdmin('compras')">
+                <h2>🛒 Compras</h2>
+                <p>Ingresa facturas con escáner, crea códigos nuevos y edita compras.</p>
+            </div>
+        </div>
+
+        <button class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
     </div>
 
-    <button class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
+    <!-- VENTANA EXCLUSIVA: PROVEEDORES -->
+    <div id="modulo-proveedores" class="vista-modulo">
+        <div class="barra-volver">
+            <button type="button" class="btn-accion btn-secundario" onclick="cerrarModulosAdmin()">← Volver al Panel</button>
+        </div>
 
+        <div class="panel-box">
+            <h2>🏭 Proveedores</h2>
+            <div class="form-row">
+                <input type="text" id="prov-nombre" placeholder="Nombre proveedor *" style="flex: 2; min-width: 170px;">
+                <input type="text" id="prov-nit" placeholder="NIT / Documento" style="flex: 1; min-width: 135px;">
+                <input type="text" id="prov-tel" placeholder="Teléfono" style="flex: 1; min-width: 120px;">
+                <input type="text" id="prov-contacto" placeholder="Contacto" style="flex: 1; min-width: 120px;">
+                <button type="button" class="btn-accion" id="btn-guardar-proveedor">Guardar Proveedor</button>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="tabla-admin">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Proveedor</th>
+                            <th>NIT / Documento</th>
+                            <th>Teléfono</th>
+                            <th>Contacto</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-proveedores-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- VENTANA EXCLUSIVA: COMPRAS -->
+    <div id="modulo-compras" class="vista-modulo">
+        <div class="barra-volver">
+            <button type="button" class="btn-accion btn-secundario" onclick="cerrarModulosAdmin()">← Volver al Panel</button>
+        </div>
+
+        <div class="panel-box">
+            <h2 id="titulo-form-compra">🛒 Registrar Nueva Compra</h2>
+            <input type="hidden" id="compra-edit-id" value="">
+
+            <div class="form-row">
+                <select id="compra-proveedor" style="flex: 1.6; min-width: 185px;">
+                    <option value="">Selecciona proveedor *</option>
+                </select>
+                <input type="text" id="compra-factura" placeholder="N° Factura" style="flex: 1; min-width: 120px;">
+                <input type="datetime-local" id="compra-fecha" style="min-width: 185px;">
+                <input type="text" id="compra-obs" placeholder="Observaciones" style="flex: 1.5; min-width: 160px;">
+                <button type="button" class="btn-accion btn-secundario" id="btn-cancelar-edicion-compra" style="display: none;">Cancelar Edición</button>
+            </div>
+
+            <div class="form-row">
+                <input type="text" id="scan-codigo-compra" placeholder="Escanear o escribir código de barras y presionar Enter..." style="flex: 1; min-width: 220px;">
+                <button type="button" class="btn-accion" id="btn-buscar-codigo-compra">Buscar / Agregar</button>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="tabla-admin">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Producto / Variante</th>
+                            <th>Cantidad</th>
+                            <th>Costo Unit.</th>
+                            <th>Subtotal</th>
+                            <th>Quitar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-detalle-compra-body"></tbody>
+                </table>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; flex-wrap: wrap; gap: 10px;">
+                <strong style="font-size: 15px;">Total Compra: $<span id="compra-total-texto">0</span></strong>
+                <button type="button" class="btn-accion" id="btn-guardar-compra">Guardar Compra</button>
+            </div>
+        </div>
+
+        <div class="panel-box">
+            <h3>🧾 Historial de Compras</h3>
+            <div style="overflow-x: auto;">
+                <table class="tabla-admin">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Factura</th>
+                            <th>Proveedor</th>
+                            <th>Fecha</th>
+                            <th>Total</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-historial-compras-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL DE INGRESO RÁPIDO POR ESCÁNER -->
     <div id="modal-ingreso-escaner" class="modal-overlay">
         <div class="modal-box">
-            <h2 style="margin-top: 0; color: #27ae60;">📦 Escaneo Exitoso</h2>
-            <h3 id="escaner-nombre-producto" style="color: #333; margin-bottom: 5px;">Cargando...</h3>
+            <h2 style="margin-top: 0;">📦 Escaneo Exitoso</h2>
+            <h3 id="escaner-nombre-producto" style="color: #333; margin-bottom: 5px; font-size: 16px;">Cargando...</h3>
             <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Stock actual en bodega: <strong id="escaner-stock-actual">0</strong></p>
-            
+
             <div style="text-align: left; margin-bottom: 20px;">
-                <label style="font-weight: bold; font-size: 14px;">¿Cuántas unidades acaban de llegar?</label>
-                <input type="number" id="escaner-cantidad-ingreso" min="1" value="1" style="width: 100%; padding: 10px; font-size: 18px; text-align: center; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; outline: none;">
+                <label style="font-weight: 600; font-size: 14px;">¿Cuántas unidades acaban de llegar?</label>
+                <input type="number" id="escaner-cantidad-ingreso" min="1" value="1" style="width: 100%; padding: 10px; font-size: 18px; text-align: center; margin-top: 6px; border: 1px solid #d0d0d0; border-radius: 6px; outline: none;">
             </div>
 
             <div style="display: flex; gap: 10px;">
@@ -138,7 +352,40 @@
         </div>
     </div>
 
+    <!-- MODAL DE CREACIÓN RÁPIDA CUANDO EL CÓDIGO NO EXISTE EN COMPRA -->
+    <div id="modal-crear-rapido" class="modal-overlay">
+        <div class="modal-box" style="text-align: left;">
+            <h3 style="margin-top: 0;">➕ Código no registrado — Creación Rápida</h3>
+            <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+                <input type="text" id="rapido-codigo" placeholder="Código de barras" style="flex: 1; padding: 8px 10px; border: 1px solid #e0e0e0; border-radius: 6px;">
+                <button type="button" class="btn-accion" id="btn-gen-codigo-interno">Generar Código</button>
+            </div>
+
+            <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Categoría</label>
+            <select id="rapido-categoria" style="width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fff;">
+                <option value="7">Tienda de Conveniencia</option>
+                <option value="6">K-Merch</option>
+            </select>
+
+            <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Producto maestro (solo de esta categoría)</label>
+            <input type="text" id="rapido-producto" list="lista-productos-maestros" autocomplete="off" placeholder="Escribe o selecciona un producto maestro..." style="width: 100%; padding: 8px 10px; margin-bottom: 6px; border: 1px solid #e0e0e0; border-radius: 6px;">
+            <datalist id="lista-productos-maestros"></datalist>
+            <div id="sugerencias-productos-cat" class="sugerencias-cat"></div>
+
+            <input type="text" id="rapido-variante" placeholder="Variante (ej. Shin Ramyun Picante, Luffy)" style="width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #e0e0e0; border-radius: 6px;">
+            <input type="number" id="rapido-precio" placeholder="Precio de venta *" style="width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #e0e0e0; border-radius: 6px;">
+            <input type="number" id="rapido-costo" placeholder="Costo unitario de compra" style="width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #e0e0e0; border-radius: 6px;">
+            <input type="number" id="rapido-cantidad" value="1" min="1" placeholder="Cantidad comprada *" style="width: 100%; padding: 8px 10px; margin-bottom: 14px; border: 1px solid #e0e0e0; border-radius: 6px;">
+            <div style="display: flex; gap: 10px;">
+                <button type="button" class="btn-cancelar" id="btn-cerrar-rapido">Cancelar</button>
+                <button type="button" class="btn-guardar-ingreso" id="btn-confirmar-rapido">Crear y Agregar</button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        const API_BASE = window.location.origin;
+
         // --- VALIDACIÓN DE ACCESO ---
         const rolUsuario = localStorage.getItem('rol_activo');
         if (rolUsuario !== 'admin') {
@@ -152,6 +399,34 @@
         };
 
         // ====================================================
+        // --- NAVEGACIÓN A VENTANA EXCLUSIVA ---
+        // ====================================================
+        window.abrirModuloAdmin = async function(modulo) {
+            document.getElementById('vista-menu-principal').style.display = 'none';
+            document.getElementById('modulo-proveedores').style.display = 'none';
+            document.getElementById('modulo-compras').style.display = 'none';
+
+            if (modulo === 'proveedores') {
+                document.getElementById('modulo-proveedores').style.display = 'block';
+                await cargarProveedores();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (modulo === 'compras') {
+                document.getElementById('modulo-compras').style.display = 'block';
+                await cargarProveedores();
+                await cargarProductosMaestrosAutocomplete();
+                await cargarHistorialCompras();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        };
+
+        window.cerrarModulosAdmin = function() {
+            document.getElementById('modulo-proveedores').style.display = 'none';
+            document.getElementById('modulo-compras').style.display = 'none';
+            document.getElementById('vista-menu-principal').style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // ====================================================
         // --- LECTOR DE CÓDIGOS PARA INGRESOS DE INVENTARIO ---
         // ====================================================
         let codigoAdmin = '';
@@ -159,10 +434,10 @@
         let productoEscaneadoTemp = null;
 
         document.addEventListener('keypress', (e) => {
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
 
             if (e.key === 'Enter') {
-                if (codigoAdmin.length > 0) { 
+                if (codigoAdmin.length > 0) {
                     buscarProductoPorCodigo(codigoAdmin);
                 }
                 codigoAdmin = '';
@@ -170,32 +445,31 @@
             } else {
                 codigoAdmin += e.key;
                 clearTimeout(timerLectorAdmin);
-                timerLectorAdmin = setTimeout(() => { codigoAdmin = ''; }, 500); 
+                timerLectorAdmin = setTimeout(() => { codigoAdmin = ''; }, 500);
             }
         });
 
         async function buscarProductoPorCodigo(codigo) {
             try {
-                const res = await fetch(`https://seori-backend.onrender.com/api/productos/codigo/${codigo}`);
-                
+                const res = await fetch(`${API_BASE}/api/productos/codigo/${encodeURIComponent(codigo)}`);
+
                 if (!res.ok) {
                     alert(`⚠️ No se encontró ningún producto registrado con el código: ${codigo}`);
-                    return; 
+                    return;
                 }
 
                 const data = await res.json();
-                productoEscaneadoTemp = data; 
-                
+                productoEscaneadoTemp = data;
+
                 document.getElementById('escaner-nombre-producto').innerText = `${data.productos.nombre_producto} (${data.nombre_variante})`;
                 document.getElementById('escaner-stock-actual').innerText = data.stock_actual || 0;
-                document.getElementById('escaner-cantidad-ingreso').value = 1; 
-                
+                document.getElementById('escaner-cantidad-ingreso').value = 1;
+
                 const audio = new Audio('https://actions.google.com/sounds/v1/ui/beep_short.ogg');
-                audio.play().catch(e => console.log("Beep omitido"));
+                audio.play().catch(() => {});
 
                 document.getElementById('modal-ingreso-escaner').style.display = 'flex';
                 setTimeout(() => document.getElementById('escaner-cantidad-ingreso').focus(), 100);
-
             } catch (error) {
                 console.error("Error al buscar código:", error);
             }
@@ -204,17 +478,17 @@
         window.cerrarModalEscaner = function() {
             document.getElementById('modal-ingreso-escaner').style.display = 'none';
             productoEscaneadoTemp = null;
-        }
+        };
 
         window.confirmarIngresoEscaner = async function() {
             const cant = document.getElementById('escaner-cantidad-ingreso').value;
             if (!cant || cant <= 0) return alert("Ingresa una cantidad válida mayor a 0");
-            
+
             const btn = document.querySelector('.btn-guardar-ingreso');
             btn.innerText = "Guardando..."; btn.disabled = true;
 
             try {
-                const res = await fetch('https://seori-backend.onrender.com/api/inventario/ingreso', {
+                const res = await fetch(`${API_BASE}/api/inventario/ingreso`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -233,7 +507,426 @@
             } finally {
                 btn.innerText = "Guardar Ingreso"; btn.disabled = false;
             }
+        };
+
+        // ====================================================
+        // --- PROVEEDORES, COMPRAS POR ESCÁNER Y EDICIÓN ---
+        // ====================================================
+        let lineasCompra = [];
+        let productosCache = [];
+        const fmtMoney = (n) => Number(n || 0).toLocaleString('es-CO');
+
+        function actualizarDatalistProductosMaestros(limpiarInput = false) {
+            const dlProd = document.getElementById('lista-productos-maestros');
+            const chipsBox = document.getElementById('sugerencias-productos-cat');
+            const inpProd = document.getElementById('rapido-producto');
+            if (!dlProd || !chipsBox || !inpProd) return;
+
+            if (limpiarInput) {
+                inpProd.value = '';
+            }
+
+            const catId = parseInt(document.getElementById('rapido-categoria')?.value, 10);
+            const textoFiltro = (inpProd.value || '').trim().toLowerCase();
+
+            // ESTRICTAMENTE productos de la categoría seleccionada (6 o 7)
+            const productosCategoria = (productosCache || []).filter(
+                p => Number(p.categoria_id) === catId
+            );
+
+            const nombresCategoria = [...new Set(
+                productosCategoria.map(p => (p.nombre_producto || '').trim()).filter(Boolean)
+            )];
+
+            const coincidencias = textoFiltro
+                ? nombresCategoria.filter(n => n.toLowerCase().includes(textoFiltro))
+                : nombresCategoria;
+
+            // Recrear datalist para forzar al navegador a mostrar solo los de esta categoría
+            const nuevoDatalist = document.createElement('datalist');
+            nuevoDatalist.id = 'lista-productos-maestros';
+            coincidencias.forEach(nombre => {
+                const opt = document.createElement('option');
+                opt.value = nombre;
+                nuevoDatalist.appendChild(opt);
+            });
+            dlProd.replaceWith(nuevoDatalist);
+            inpProd.setAttribute('list', 'lista-productos-maestros');
+
+            // Chips rápidos de la categoría seleccionada (filtrados por lo que escribas)
+            chipsBox.innerHTML = '';
+            if (coincidencias.length === 0) {
+                const msg = document.createElement('span');
+                msg.style.fontSize = '11px';
+                msg.style.color = '#666';
+                msg.textContent = textoFiltro
+                    ? 'No hay coincidencias en esta categoría; se creará como producto maestro nuevo.'
+                    : 'Sin productos maestros en esta categoría aún; escribe uno nuevo.';
+                chipsBox.appendChild(msg);
+            } else {
+                coincidencias.forEach(nombre => {
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'chip-sugerencia';
+                    chip.textContent = nombre;
+                    chip.addEventListener('click', () => {
+                        inpProd.value = nombre;
+                        actualizarDatalistProductosMaestros(false);
+                        document.getElementById('rapido-variante').focus();
+                    });
+                    chipsBox.appendChild(chip);
+                });
+            }
         }
+
+        async function cargarProductosMaestrosAutocomplete() {
+            try {
+                const res = await fetch(`${API_BASE}/api/productos`);
+                if (!res.ok) return;
+                productosCache = await res.json();
+                actualizarDatalistProductosMaestros(false);
+            } catch (e) {
+                console.error("Error cargando productos maestros:", e);
+            }
+        }
+
+        document.getElementById('rapido-categoria').addEventListener('change', () => {
+            actualizarDatalistProductosMaestros(true);
+        });
+        document.getElementById('rapido-producto').addEventListener('input', () => {
+            actualizarDatalistProductosMaestros(false);
+        });
+
+        async function cargarProveedores() {
+            try {
+                const res = await fetch(`${API_BASE}/api/proveedores`);
+                if (!res.ok) return;
+                const lista = await res.json();
+
+                const sel = document.getElementById('compra-proveedor');
+                const actual = sel.value;
+                sel.innerHTML = '<option value="">Selecciona proveedor *</option>';
+                (lista || []).forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.nombre;
+                    sel.appendChild(opt);
+                });
+                if (actual) sel.value = actual;
+
+                const tbodyProv = document.getElementById('tabla-proveedores-body');
+                tbodyProv.innerHTML = '';
+                (lista || []).forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>#${p.id}</td>
+                        <td>${p.nombre}</td>
+                        <td>${p.nit_documento || '-'}</td>
+                        <td>${p.telefono || '-'}</td>
+                        <td>${p.contacto || '-'}</td>
+                    `;
+                    tbodyProv.appendChild(tr);
+                });
+            } catch (e) {
+                console.error("Error cargando proveedores:", e);
+            }
+        }
+
+        function renderDetalleCompra() {
+            const tbody = document.getElementById('tabla-detalle-compra-body');
+            const totalEl = document.getElementById('compra-total-texto');
+            let total = 0;
+            tbody.innerHTML = '';
+
+            lineasCompra.forEach((item, idx) => {
+                const subtotal = (Number(item.cantidad) || 0) * (Number(item.costo_unitario) || 0);
+                total += subtotal;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.codigo_barras || '-'}</td>
+                    <td>${item.nombre_display}</td>
+                    <td><input type="number" min="1" value="${item.cantidad}" data-idx="${idx}" class="inp-cant-compra" style="width: 72px; padding: 5px; border: 1px solid #e0e0e0; border-radius: 4px;"></td>
+                    <td><input type="number" min="0" step="any" value="${item.costo_unitario}" data-idx="${idx}" class="inp-costo-compra" style="width: 95px; padding: 5px; border: 1px solid #e0e0e0; border-radius: 4px;"></td>
+                    <td>$${fmtMoney(subtotal)}</td>
+                    <td><button type="button" data-idx="${idx}" class="btn-accion btn-secundario btn-quitar-linea" style="padding: 4px 9px;">X</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            totalEl.textContent = fmtMoney(total);
+
+            tbody.querySelectorAll('.inp-cant-compra').forEach(inp => {
+                inp.addEventListener('change', (e) => {
+                    const i = Number(e.target.dataset.idx);
+                    lineasCompra[i].cantidad = Math.max(1, parseInt(e.target.value, 10) || 1);
+                    renderDetalleCompra();
+                });
+            });
+
+            tbody.querySelectorAll('.inp-costo-compra').forEach(inp => {
+                inp.addEventListener('change', (e) => {
+                    const i = Number(e.target.dataset.idx);
+                    lineasCompra[i].costo_unitario = Math.max(0, parseFloat(e.target.value) || 0);
+                    renderDetalleCompra();
+                });
+            });
+
+            tbody.querySelectorAll('.btn-quitar-linea').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    lineasCompra.splice(Number(e.target.dataset.idx), 1);
+                    renderDetalleCompra();
+                });
+            });
+        }
+
+        function agregarVarianteACompra(variante) {
+            const idx = lineasCompra.findIndex(x => Number(x.producto_variante_id) === Number(variante.id));
+            if (idx >= 0) {
+                lineasCompra[idx].cantidad = (Number(lineasCompra[idx].cantidad) || 0) + 1;
+            } else {
+                const prodNombre = variante.productos?.nombre_producto || variante.nombre_producto || 'Producto';
+                lineasCompra.push({
+                    producto_variante_id: variante.id,
+                    codigo_barras: variante.codigo_barras || '',
+                    nombre_display: `${prodNombre} (${variante.nombre_variante || 'Única'})`,
+                    cantidad: 1,
+                    costo_unitario: Number(variante.costo_unitario) || 0
+                });
+            }
+            renderDetalleCompra();
+        }
+
+        async function buscarCodigoEnCompra() {
+            const input = document.getElementById('scan-codigo-compra');
+            const codigo = (input.value || '').trim();
+            if (!codigo) return;
+
+            const res = await fetch(`${API_BASE}/api/productos/codigo/${encodeURIComponent(codigo)}`);
+            if (res.ok) {
+                const data = await res.json();
+                agregarVarianteACompra(data);
+                input.value = '';
+                input.focus();
+            } else {
+                await cargarProductosMaestrosAutocomplete();
+                document.getElementById('rapido-codigo').value = codigo;
+                document.getElementById('rapido-categoria').value = '7';
+                document.getElementById('rapido-producto').value = '';
+                actualizarDatalistProductosMaestros(true);
+                document.getElementById('rapido-variante').value = '';
+                document.getElementById('rapido-precio').value = '';
+                document.getElementById('rapido-costo').value = '';
+                document.getElementById('rapido-cantidad').value = '1';
+                document.getElementById('modal-crear-rapido').style.display = 'flex';
+                input.value = '';
+            }
+        }
+
+        document.getElementById('btn-guardar-proveedor').addEventListener('click', async () => {
+            const nombre = document.getElementById('prov-nombre').value.trim();
+            if (!nombre) return alert('Ingresa el nombre del proveedor');
+
+            const res = await fetch(`${API_BASE}/api/proveedores`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nombre,
+                    nit_documento: document.getElementById('prov-nit').value.trim(),
+                    telefono: document.getElementById('prov-tel').value.trim(),
+                    contacto: document.getElementById('prov-contacto').value.trim()
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error || 'Error al guardar proveedor');
+
+            document.getElementById('prov-nombre').value = '';
+            document.getElementById('prov-nit').value = '';
+            document.getElementById('prov-tel').value = '';
+            document.getElementById('prov-contacto').value = '';
+            await cargarProveedores();
+            if (data.proveedor?.id) document.getElementById('compra-proveedor').value = data.proveedor.id;
+            alert('✅ Proveedor guardado');
+        });
+
+        document.getElementById('scan-codigo-compra').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                buscarCodigoEnCompra();
+            }
+        });
+        document.getElementById('btn-buscar-codigo-compra').addEventListener('click', buscarCodigoEnCompra);
+
+        document.getElementById('btn-gen-codigo-interno').addEventListener('click', () => {
+            document.getElementById('rapido-codigo').value = 'INT-' + Date.now().toString().slice(-8);
+        });
+
+        document.getElementById('btn-cerrar-rapido').addEventListener('click', () => {
+            document.getElementById('modal-crear-rapido').style.display = 'none';
+            document.getElementById('scan-codigo-compra').focus();
+        });
+
+        document.getElementById('btn-confirmar-rapido').addEventListener('click', async () => {
+            const codigo = document.getElementById('rapido-codigo').value.trim();
+            const categoria_id = parseInt(document.getElementById('rapido-categoria').value, 10);
+            const nombre_producto = document.getElementById('rapido-producto').value.trim();
+            const nombre_variante = (document.getElementById('rapido-variante').value || 'Única').trim();
+            const precio = parseFloat(document.getElementById('rapido-precio').value);
+            const costo = parseFloat(document.getElementById('rapido-costo').value) || 0;
+            const cantidad = Math.max(1, parseInt(document.getElementById('rapido-cantidad').value, 10) || 1);
+
+            if (![6, 7].includes(categoria_id)) return alert('Selecciona Tienda de Conveniencia o K-Merch');
+            if (!nombre_producto || isNaN(precio) || precio < 0) {
+                return alert('Completa el nombre del producto y el precio de venta');
+            }
+
+            const res = await fetch(`${API_BASE}/api/productos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nombre_producto,
+                    categoria_id,
+                    disponible: true,
+                    controla_inventario: true,
+                    variantes: [{
+                        nombre_variante,
+                        precio,
+                        stock_actual: 0,
+                        stock_minimo: 1,
+                        codigo_barras: codigo || null
+                    }]
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error || 'Error al crear producto');
+
+            await cargarProductosMaestrosAutocomplete();
+
+            const creada = data.variantes?.[0];
+            if (creada) {
+                lineasCompra.push({
+                    producto_variante_id: creada.id,
+                    codigo_barras: creada.codigo_barras || codigo || '',
+                    nombre_display: `${data.producto?.nombre_producto || nombre_producto} (${creada.nombre_variante})`,
+                    cantidad,
+                    costo_unitario: costo
+                });
+                renderDetalleCompra();
+            }
+
+            document.getElementById('modal-crear-rapido').style.display = 'none';
+            document.getElementById('scan-codigo-compra').focus();
+        });
+
+        function resetFormularioCompra() {
+            document.getElementById('compra-edit-id').value = '';
+            document.getElementById('titulo-form-compra').textContent = '🛒 Registrar Nueva Compra';
+            document.getElementById('btn-cancelar-edicion-compra').style.display = 'none';
+            document.getElementById('compra-factura').value = '';
+            document.getElementById('compra-fecha').value = '';
+            document.getElementById('compra-obs').value = '';
+            lineasCompra = [];
+            renderDetalleCompra();
+        }
+
+        document.getElementById('btn-cancelar-edicion-compra').addEventListener('click', resetFormularioCompra);
+
+        async function cargarHistorialCompras() {
+            try {
+                const tbody = document.getElementById('tabla-historial-compras-body');
+                const res = await fetch(`${API_BASE}/api/compras`);
+                if (!res.ok) return;
+                const compras = await res.json();
+                tbody.innerHTML = '';
+
+                (compras || []).forEach(c => {
+                    const tr = document.createElement('tr');
+                    const fechaStr = c.fecha_compra ? new Date(c.fecha_compra).toLocaleString('es-CO') : '-';
+                    tr.innerHTML = `
+                        <td>#${c.id}</td>
+                        <td>${c.numero_factura || '-'}</td>
+                        <td>${c.proveedores?.nombre || '-'}</td>
+                        <td>${fechaStr}</td>
+                        <td>$${fmtMoney(c.total_compra)}</td>
+                        <td><button type="button" class="btn-accion btn-editar-compra" data-id="${c.id}">Editar</button></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                tbody.querySelectorAll('.btn-editar-compra').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const resDet = await fetch(`${API_BASE}/api/compras/${btn.dataset.id}`);
+                        if (!resDet.ok) return alert('No se pudo cargar la compra');
+                        const compra = await resDet.json();
+
+                        document.getElementById('compra-edit-id').value = compra.id;
+                        document.getElementById('titulo-form-compra').textContent = `✏️ Editando Compra #${compra.id}`;
+                        document.getElementById('btn-cancelar-edicion-compra').style.display = 'inline-block';
+                        document.getElementById('compra-proveedor').value = compra.proveedor_id || '';
+                        document.getElementById('compra-factura').value = compra.numero_factura || '';
+                        document.getElementById('compra-obs').value = compra.observaciones || '';
+                        if (compra.fecha_compra) {
+                            const dt = new Date(compra.fecha_compra);
+                            dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
+                            document.getElementById('compra-fecha').value = dt.toISOString().slice(0, 16);
+                        }
+
+                        lineasCompra = (compra.detalle_compras || []).map(d => ({
+                            producto_variante_id: d.producto_variante_id,
+                            codigo_barras: d.codigo_barras || d.producto_variantes?.codigo_barras || '',
+                            nombre_display: `${d.producto_variantes?.productos?.nombre_producto || 'Producto'} (${d.producto_variantes?.nombre_variante || 'Única'})`,
+                            cantidad: d.cantidad,
+                            costo_unitario: d.costo_unitario
+                        }));
+                        renderDetalleCompra();
+                        document.getElementById('titulo-form-compra').scrollIntoView({ behavior: 'smooth' });
+                    });
+                });
+            } catch (e) {
+                console.error("Error cargando historial de compras:", e);
+            }
+        }
+
+        document.getElementById('btn-guardar-compra').addEventListener('click', async () => {
+            const editId = document.getElementById('compra-edit-id').value;
+            const proveedor_id = document.getElementById('compra-proveedor').value;
+            const numero_factura = document.getElementById('compra-factura').value.trim();
+            const fechaVal = document.getElementById('compra-fecha').value;
+            const observaciones = document.getElementById('compra-obs').value.trim();
+
+            if (!proveedor_id) return alert('Selecciona un proveedor');
+            if (lineasCompra.length === 0) return alert('Agrega al menos un producto a la compra');
+
+            const payload = {
+                proveedor_id,
+                numero_factura,
+                fecha_compra: fechaVal ? new Date(fechaVal).toISOString() : undefined,
+                observaciones,
+                usuario_id: localStorage.getItem('usuario_id') || null,
+                detalles: lineasCompra.map(l => ({
+                    producto_variante_id: l.producto_variante_id,
+                    codigo_barras: l.codigo_barras,
+                    cantidad: l.cantidad,
+                    costo_unitario: l.costo_unitario
+                }))
+            };
+
+            const url = editId ? `${API_BASE}/api/compras/${editId}` : `${API_BASE}/api/compras`;
+            const method = editId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error || 'Error al guardar la compra');
+
+            alert(data.mensaje || '✅ Compra guardada');
+            resetFormularioCompra();
+            await cargarHistorialCompras();
+        });
+
+        renderDetalleCompra();
     </script>
 </body>
 </html>

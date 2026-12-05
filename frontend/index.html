@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Seori - Punto de Venta (POS)</title>
-<!-- 1. El ícono para Android (Chrome) -->
+    <!-- 1. El ícono para Android (Chrome) -->
     <link rel="icon" type="image/png" href="img/logo-seori.png">
     
     <!-- 2. El ícono para iPhone (Safari) -->
@@ -21,7 +21,6 @@
     
     <!-- 5. Conectar el archivo Manifest (Paso 2) -->
     <link rel="manifest" href="manifest.json">
-
 
     <style>
         * { box-sizing: border-box; }
@@ -40,20 +39,23 @@
 
         .panel-izquierdo { flex: 6.5; display: flex; flex-direction: column; background: #f1f2f6; }
         .barra-categorias { display: flex; background: white; padding: 15px; gap: 10px; overflow-x: auto; border-bottom: 1px solid #e0e0e0; }
-        .btn-categoria { padding: 10px 20px; background: #ffffff; border: 1px solid #dcdde1; border-radius: 6px; cursor: pointer; font-weight: 600; color: #555555; white-space: nowrap; transition: all 0.2s; font-size: 14px; }
+        .btn-categoria { padding: 10px 16px; background: #ffffff; border: 1px solid #dcdde1; border-radius: 6px; cursor: pointer; font-weight: 600; color: #555555; white-space: nowrap; transition: all 0.2s; font-size: 14px; }
         .btn-categoria:hover { background: #f8f9fa; }
         .btn-categoria.activa { background: #111111; color: white; border-color: #111111; }
 
         .panel-productos { padding: 20px; overflow-y: auto; flex: 1; }
         .grid-productos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
-        .card-producto { background: white; border-radius: 8px; padding: 10px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; display: flex; flex-direction: column; justify-content: space-between; height: 190px; }
+        .card-producto { background: white; border-radius: 8px; padding: 10px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; display: flex; flex-direction: column; justify-content: space-between; height: 195px; position: relative; }
         .card-producto:active { transform: scale(0.97); }
-        .img-producto { width: 100%; height: 85px; object-fit: contain; border-radius: 4px; margin-bottom: 8px; background: transparent; }
+        .card-producto.agotado { opacity: 0.5; cursor: not-allowed; }
+        .badge-stock { position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: #eef2f7; color: #333; }
+        .badge-stock.sin-stock { background: #fee2e2; color: #b91c1c; }
+        .img-producto { width: 100%; height: 82px; object-fit: contain; border-radius: 4px; margin-bottom: 6px; background: transparent; }
         .card-producto h4 { margin: 0 0 3px 0; font-size: 13px; color: #111111; line-height: 1.2; }
         .card-producto p { margin: 0; font-size: 11px; color: #666666; font-weight: 500; }
         .card-producto .precio { margin-top: auto; font-size: 15px; color: #111111; font-weight: bold; }
 
-        /* --- PANEL TICKET Y LISTA (NUEVA ESTRUCTURA COMPACTA) --- */
+        /* --- PANEL TICKET Y LISTA (ESTRUCTURA COMPACTA) --- */
         .panel-ticket { flex: 3.5; background: white; border-left: 1px solid #e0e0e0; display: flex; flex-direction: column; padding: 15px; height: 100%; overflow: hidden; }
         
         .lista-ticket { flex: 1 1 0; overflow-y: auto; border-bottom: 2px dashed #eeeeee; margin-bottom: 10px; padding-right: 5px; }
@@ -62,7 +64,7 @@
         .item-info { flex: 1; }
         .item-info strong { display: block; font-size: 14px; color: #111111; }
         .item-info small { color: #666666; font-size: 12px; display: block; margin-top: 3px; }
-        .item-controles { display: flex; align-items: center; gap: 8px; margin-top: 5px;}
+        .item-controles { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
         .btn-cant { background: #111111; color: white; border: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: bold; font-size: 12px; }
         
         /* --- ZONA DE COBRO OPTIMIZADA --- */
@@ -70,8 +72,8 @@
         .total-texto { font-size: 16px; color: #333333; }
         .total-monto { font-size: 24px; color: #111111; font-weight: bold; }
         
-        /* Elementos de formulario más pequeños */
         .input-compacto { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #dcdde1; font-size: 13px; outline: none; font-family: inherit; }
+        .input-form { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #dcdde1; font-size: 13px; outline: none; }
         
         .btn-cobrar { width: 100%; padding: 12px; background: #111111; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 5px; transition: background 0.2s; }
         .btn-cobrar:hover { background: #333333; }
@@ -91,9 +93,9 @@
         .cumple-box { background: white; width: 350px; border-radius: 12px; text-align: center; overflow: hidden; animation: pop 0.4s ease-out; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         .cumple-header { background: #ff4757; color: white; padding: 25px; font-size: 45px; margin-bottom: 10px; }
         .cumple-body { padding: 0 20px 20px 20px; color: #333; }
-        .btn-wa { background: #25D366; color: white; border: none; padding: 12px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 15px; width: 100%; font-size: 15px; display: flex; justify-content: center; align-items: center; gap: 8px; text-decoration: none; transition: 0.2s;}
+        .btn-wa { background: #25D366; color: white; border: none; padding: 12px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 15px; width: 100%; font-size: 15px; display: flex; justify-content: center; align-items: center; gap: 8px; text-decoration: none; transition: 0.2s; }
         .btn-wa:hover { background: #20b858; }
-        .btn-cerrar-cumple { background: #f1f2f6; color: #555; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px; width: 100%; transition: 0.2s;}
+        .btn-cerrar-cumple { background: #f1f2f6; color: #555; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px; width: 100%; transition: 0.2s; }
         .btn-cerrar-cumple:hover { background: #e2e4eb; }
         @keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
@@ -145,6 +147,7 @@
                 <button class="btn-categoria" onclick="filtrarCategoria(4, this)">🍓 Toppings</button>
                 <button class="btn-categoria" onclick="filtrarCategoria(5, this)">🥤 Bebidas Frías</button>
                 <button class="btn-categoria" onclick="filtrarCategoria(6, this)">🎎 K-Merch</button>
+                <button class="btn-categoria" onclick="filtrarCategoria(7, this)">🏪 Tienda de Conveniencia</button>
             </div>
             <div class="panel-productos">
                 <div class="grid-productos" id="grid-productos">
@@ -209,9 +212,7 @@
                     </div>
 
                     <!-- AQUÍ APARECERÁN LOS PREMIOS SI EL CLIENTE TIENE PUNTOS -->
-                    <div id="contenedor-premios" class="contenedor-premios">
-                        <!-- Botones generados por JS -->
-                    </div>
+                    <div id="contenedor-premios" class="contenedor-premios"></div>
                 </div>
 
                 <button class="btn-cobrar" onclick="procesarVenta()" id="btn-cobrar">Cobrar Venta</button>
@@ -251,7 +252,7 @@
         </div>
     </div>
 
-    <!-- NUEVO MODAL: VARIANTES DE MERCH -->
+    <!-- MODAL: VARIANTES DE MERCH -->
     <div class="modal-overlay" id="modal-variantes-merch">
         <div class="modal-box" style="width: 400px;">
             <h3>Seleccionar Opción: <br><span id="modal-merch-nombre" style="font-size: 15px; font-weight: normal;"></span></h3>
@@ -339,6 +340,8 @@
     </div>
 
     <script>
+        const API_BASE = window.location.origin;
+
         // ==========================================
         // MODO OFFLINE Y SINCRONIZACIÓN
         // ==========================================
@@ -391,7 +394,7 @@
             for (let i = 0; i < pendientes.length; i++) {
                 let pedido = pendientes[i];
                 try {
-                    const res = await fetch('https://seori-backend.onrender.com/api/pedidos', {
+                    const res = await fetch(`${API_BASE}/api/pedidos`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(pedido)
@@ -410,7 +413,6 @@
             manejarConexion(); 
         }
 
-
         const rolActivo = localStorage.getItem('rol_activo');
         
         if (!rolActivo) {
@@ -426,6 +428,7 @@
         window.cerrarSesion = () => { localStorage.clear(); window.location.href = 'login.html'; };
 
         let todosLosProductos = [];
+        let categoriaActivaActual = 1;
         let carrito = [];
         let itemTemporal = null; 
         let merchTemporal = null; 
@@ -434,7 +437,7 @@
 
         async function iniciarSistema() {
             try {
-                const respuesta = await fetch('https://seori-backend.onrender.com/api/turnos/activo');
+                const respuesta = await fetch(`${API_BASE}/api/turnos/activo`);
                 const data = await respuesta.json();
                 if (data.activo) {
                     turnoActualId = data.turno.id;
@@ -458,11 +461,11 @@
 
             try {
                 const idUsuario = localStorage.getItem('usuario_id') || 1; 
-                const res = await fetch('https://seori-backend.onrender.com/api/turnos/abrir', {
+                const res = await fetch(`${API_BASE}/api/turnos/abrir`, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ usuario_id: idUsuario, monto_base_apertura: monto })
                 });
-                if(!res.ok) throw new Error();
+                if (!res.ok) throw new Error();
                 const data = await res.json();
                 
                 turnoActualId = data.turno.id;
@@ -474,14 +477,14 @@
                 alert("Error al registrar apertura.");
                 btn.innerText = "Abrir Turno y Empezar a Vender"; btn.disabled = false;
             }
-        }
+        };
 
         window.iniciarCierreTurno = function() {
             if (!turnoActualId) return alert("No hay un turno abierto para cerrar.");
             document.getElementById('input-efectivo-fisico').value = '';
             document.getElementById('input-notas-cierre').value = '';
             document.getElementById('modal-cierre').style.display = 'flex';
-        }
+        };
 
         window.procesarCierreTurno = async function() {
             const fisico = parseFloat(document.getElementById('input-efectivo-fisico').value);
@@ -492,11 +495,11 @@
             const notas = document.getElementById('input-notas-cierre').value;
 
             try {
-                const res = await fetch('https://seori-backend.onrender.com/api/turnos/cerrar', {
+                const res = await fetch(`${API_BASE}/api/turnos/cerrar`, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ turno_id: turnoActualId, efectivo_fisico_contado: fisico, notas_cierre: notas })
                 });
-                if(!res.ok) throw new Error();
+                if (!res.ok) throw new Error();
                 const data = await res.json();
                 const t = data.turno;
                 
@@ -518,23 +521,43 @@
                 alert("Error al procesar el cierre de caja.");
                 btn.innerText = "Confirmar Cierre"; btn.disabled = false;
             }
-        }
+        };
 
         async function cargarInventario() {
             try {
-                const res = await fetch('https://seori-backend.onrender.com/api/productos');
+                const res = await fetch(`${API_BASE}/api/productos`);
                 todosLosProductos = await res.json();
-                renderizarProductos(1);
+                renderizarProductos(categoriaActivaActual);
             } catch (e) {
                 document.getElementById('grid-productos').innerHTML = '<h3 style="color: red; text-align: center;">Error de conexión.</h3>';
             }
         }
 
+        function cantidadEnCarritoPorVariante(idVariante) {
+            return carrito
+                .filter(i => Number(i.idVariante) === Number(idVariante))
+                .reduce((acc, i) => acc + i.cantidad, 0);
+        }
+
+        function obtenerInfoStockVariante(idVariante) {
+            for (const prod of todosLosProductos) {
+                const v = (prod.producto_variantes || []).find(item => Number(item.id) === Number(idVariante));
+                if (v) {
+                    return {
+                        controla_inventario: !!prod.controla_inventario,
+                        stock_actual: parseInt(v.stock_actual, 10) || 0
+                    };
+                }
+            }
+            return { controla_inventario: false, stock_actual: Infinity };
+        }
+
         window.filtrarCategoria = function(categoriaId, boton) {
+            categoriaActivaActual = categoriaId;
             document.querySelectorAll('.btn-categoria').forEach(btn => btn.classList.remove('activa'));
             boton.classList.add('activa');
             renderizarProductos(categoriaId);
-        }
+        };
 
         function renderizarProductos(categoriaId) {
             const grid = document.getElementById('grid-productos');
@@ -571,16 +594,29 @@
                     const imgUrl = obtenerRutaImagen(prod.imagen);
                     
                     prod.producto_variantes.forEach(variante => {
+                        const controlaStock = !!prod.controla_inventario;
+                        const stockReal = parseInt(variante.stock_actual, 10) || 0;
+                        const yaEnTicket = cantidadEnCarritoPorVariante(variante.id);
+                        const disponibleRestante = controlaStock ? Math.max(0, stockReal - yaEnTicket) : Infinity;
+                        const sinStock = controlaStock && disponibleRestante <= 0;
+
                         const btn = document.createElement('div');
-                        btn.className = 'card-producto';
+                        btn.className = `card-producto${sinStock ? ' agotado' : ''}`;
                         
-                        if (categoriaId === 1 || categoriaId === 2) {
+                        if (sinStock) {
+                            btn.onclick = () => alert(`⚠️ Sin stock disponible de ${prod.nombre_producto} (${variante.nombre_variante}).`);
+                        } else if (categoriaId === 1 || categoriaId === 2) {
                             btn.onclick = () => abrirModalPersonalizacion(categoriaId, prod.id, variante.id, prod.nombre_producto, variante.nombre_variante, variante.precio);
                         } else {
                             btn.onclick = () => agregarAlCarrito(prod.id, variante.id, prod.nombre_producto, variante.nombre_variante, variante.precio, "");
                         }
                         
+                        const badgeHtml = controlaStock
+                            ? `<span class="badge-stock${sinStock ? ' sin-stock' : ''}">${sinStock ? 'Agotado' : `Stock: ${disponibleRestante}`}</span>`
+                            : '';
+
                         btn.innerHTML = `
+                            ${badgeHtml}
                             <img src="${imgUrl}" class="img-producto" onerror="this.src='https://placehold.co/150x100/eeeeee/999999?text=Error'">
                             <div><h4>${prod.nombre_producto}</h4><p>${variante.nombre_variante}</p></div>
                             <div class="precio">$${variante.precio}</div>
@@ -598,36 +634,44 @@
             contenedor.innerHTML = '';
             
             prod.producto_variantes.forEach((v, index) => {
-                const checked = index === 0 ? 'checked' : '';
+                const controlaStock = !!prod.controla_inventario;
+                const stockReal = parseInt(v.stock_actual, 10) || 0;
+                const restante = controlaStock ? Math.max(0, stockReal - cantidadEnCarritoPorVariante(v.id)) : Infinity;
+                const sinStock = controlaStock && restante <= 0;
+                const checked = (!sinStock && index === 0) ? 'checked' : '';
+                const disabled = sinStock ? 'disabled' : '';
+                const stockTexto = controlaStock ? ` <small style="color:${sinStock ? '#b91c1c' : '#666'};">(${sinStock ? 'Agotado' : `Disp: ${restante}`})</small>` : '';
+
                 contenedor.innerHTML += `
-                    <label style="display: flex; justify-content: space-between; padding: 12px; background: #f8f9fa; border: 1px solid #dcdde1; border-radius: 6px; cursor: pointer;">
+                    <label style="display: flex; justify-content: space-between; padding: 12px; background: #f8f9fa; border: 1px solid #dcdde1; border-radius: 6px; cursor: ${sinStock ? 'not-allowed' : 'pointer'}; opacity: ${sinStock ? '0.55' : '1'};">
                         <div>
-                            <input type="radio" name="merchVariante" value="${v.id}" data-nombre="${v.nombre_variante}" data-precio="${v.precio}" ${checked} style="transform: scale(1.2); margin-right: 10px;">
-                            <span style="font-weight: 500;">${v.nombre_variante}</span>
+                            <input type="radio" name="merchVariante" value="${v.id}" data-nombre="${v.nombre_variante}" data-precio="${v.precio}" ${checked} ${disabled} style="transform: scale(1.2); margin-right: 10px;">
+                            <span style="font-weight: 500;">${v.nombre_variante}${stockTexto}</span>
                         </div>
                         <span style="color: #111; font-weight: bold;">$${v.precio}</span>
                     </label>
                 `;
             });
             document.getElementById('modal-variantes-merch').style.display = 'flex';
-        }
+        };
 
         window.cerrarModalMerch = function() {
             document.getElementById('modal-variantes-merch').style.display = 'none';
             merchTemporal = null;
-        }
+        };
 
         window.confirmarMerch = function() {
             const seleccion = document.querySelector('input[name="merchVariante"]:checked');
-            if(!seleccion) return alert("Selecciona una variante");
+            if (!seleccion) return alert("Selecciona una variante disponible");
             
             const idVariante = parseInt(seleccion.value);
             const nombreVar = seleccion.getAttribute('data-nombre');
             const precio = parseFloat(seleccion.getAttribute('data-precio'));
 
-            agregarAlCarrito(merchTemporal.id, idVariante, merchTemporal.nombre_producto, nombreVar, precio, "");
-            cerrarModalMerch();
-        }
+            if (agregarAlCarrito(merchTemporal.id, idVariante, merchTemporal.nombre_producto, nombreVar, precio, "")) {
+                cerrarModalMerch();
+            }
+        };
 
         function abrirModalPersonalizacion(categoriaId, idProducto, idVariante, nombreProd, nombreVar, precioBase) {
             itemTemporal = { idProducto, idVariante, nombreProd, nombreVar, precioBase, categoriaId };
@@ -654,7 +698,7 @@
             toppings.sort((a, b) => a.nombre_producto.localeCompare(b.nombre_producto));
 
             toppings.forEach(top => {
-                if(top.producto_variantes && top.producto_variantes.length > 0) {
+                if (top.producto_variantes && top.producto_variantes.length > 0) {
                     cont.innerHTML += `
                         <label class="check-item">
                             <input type="checkbox" class="chk-topping" value="${top.nombre_producto}" data-precio="${top.producto_variantes[0].precio}"> 
@@ -688,30 +732,71 @@
             document.getElementById('modal-total-calc').innerText = totalFinal;
         }
 
-        window.cerrarModal = () => { document.getElementById('modal-personalizacion').style.display = 'none'; itemTemporal = null; }
+        window.cerrarModal = () => { document.getElementById('modal-personalizacion').style.display = 'none'; itemTemporal = null; };
 
         window.confirmarPersonalizacion = () => {
             let notas = [`Base: ${document.querySelector('input[name="saborHelado"]:checked').value}`];
             if (itemTemporal.categoriaId === 1 || itemTemporal.categoriaId === 2) {
                 const top = Array.from(document.querySelectorAll('.chk-topping:checked')).map(c => c.value);
                 const sal = Array.from(document.querySelectorAll('.chk-salsa:checked')).map(c => c.value);
-                if(top.length) notas.push("Toppings: " + top.join(', '));
-                if(sal.length) notas.push("Salsas: " + sal.join(', '));
+                if (top.length) notas.push("Toppings: " + top.join(', '));
+                if (sal.length) notas.push("Salsas: " + sal.join(', '));
             }
             const texto = notas.length ? " | " + notas.join(' | ') : "";
             agregarAlCarrito(itemTemporal.idProducto, itemTemporal.idVariante, itemTemporal.nombreProd, itemTemporal.nombreVar, parseFloat(document.getElementById('modal-total-calc').innerText), texto);
             cerrarModal();
-        }
+        };
 
-        function agregarAlCarrito(idProducto, idVariante, nombreProd, nombreVar, precioFinal, notasExtras) {
-            carrito.push({
-                idProducto, idVariante, nombre: nombreProd, variante: nombreVar, 
-                precio: parseFloat(precioFinal), cantidad: 1, notas: notasExtras ? notasExtras.replace(' | ', '') : ''
-            });
+        function agregarAlCarrito(idProducto, idVariante, nombreProd, nombreVar, precioFinal, notasExtras, stockOverride = null) {
+            const infoStock = stockOverride || obtenerInfoStockVariante(idVariante);
+            if (infoStock.controla_inventario) {
+                const yaEnTicket = cantidadEnCarritoPorVariante(idVariante);
+                if (yaEnTicket + 1 > infoStock.stock_actual) {
+                    alert(`⚠️ Stock insuficiente para "${nombreProd} (${nombreVar})". Disponible: ${infoStock.stock_actual}.`);
+                    return false;
+                }
+            }
+
+            const notasLimpias = notasExtras ? notasExtras.replace(' | ', '') : '';
+            const idxExistente = carrito.findIndex(item =>
+                !item.isPremio &&
+                Number(item.idVariante) === Number(idVariante) &&
+                (item.notas || '') === notasLimpias
+            );
+
+            if (idxExistente >= 0) {
+                carrito[idxExistente].cantidad += 1;
+            } else {
+                carrito.push({
+                    idProducto,
+                    idVariante,
+                    nombre: nombreProd,
+                    variante: nombreVar,
+                    precio: parseFloat(precioFinal),
+                    cantidad: 1,
+                    notas: notasLimpias
+                });
+            }
             actualizarTicket();
+            renderizarProductos(categoriaActivaActual);
+            return true;
         }
 
-        window.cambiarCantidad = (i, d) => { carrito[i].cantidad += d; if (carrito[i].cantidad <= 0) carrito.splice(i, 1); actualizarTicket(); }
+        window.cambiarCantidad = (i, d) => {
+            if (d > 0 && !carrito[i].isPremio) {
+                const infoStock = obtenerInfoStockVariante(carrito[i].idVariante);
+                if (infoStock.controla_inventario) {
+                    const yaEnTicket = cantidadEnCarritoPorVariante(carrito[i].idVariante);
+                    if (yaEnTicket + d > infoStock.stock_actual) {
+                        return alert(`⚠️ Stock máximo alcanzado (${infoStock.stock_actual} uds) para ${carrito[i].nombre} (${carrito[i].variante}).`);
+                    }
+                }
+            }
+            carrito[i].cantidad += d;
+            if (carrito[i].cantidad <= 0) carrito.splice(i, 1);
+            actualizarTicket();
+            renderizarProductos(categoriaActivaActual);
+        };
 
         function actualizarTicket() {
             const lista = document.getElementById('lista-ticket'); 
@@ -792,14 +877,14 @@
             document.getElementById('info-stickers').style.display = 'none';
             document.getElementById('contenedor-premios').style.display = 'none';
             
-            // Limpiar campos mixtos
             document.getElementById('monto-efectivo-mixto').value = '';
             document.getElementById('monto-transferencia-mixto').value = '';
             
             togglePagoMixto(); 
+            renderizarProductos(categoriaActivaActual);
         }
 
-        // --- PROCESAR VENTA (CON MODO OFFLINE, PAGOS MIXTOS Y PREMIOS) ---
+        // --- PROCESAR VENTA (CON MODO OFFLINE, VALIDACIÓN DE STOCK, PAGOS MIXTOS Y PREMIOS) ---
         window.procesarVenta = async () => {
             if (!carrito.length) return alert("Ticket vacío.");
             
@@ -844,17 +929,26 @@
                     const btn = document.getElementById('btn-cobrar');
                     btn.innerText = "Procesando..."; btn.disabled = true;
 
-                    const res = await fetch('https://seori-backend.onrender.com/api/pedidos', {
+                    const res = await fetch(`${API_BASE}/api/pedidos`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(pedido_data)
                     });
 
-                    if (!res.ok) throw new Error("Fallo en el servidor");
+                    const data = await res.json().catch(() => ({}));
+
+                    if (!res.ok) {
+                        if (res.status === 409 || res.status === 400) {
+                            alert(`⚠️ ${data.error || 'No se pudo procesar la venta.'}`);
+                            await cargarInventario();
+                            return;
+                        }
+                        throw new Error(data.error || "Fallo en el servidor");
+                    }
                     
-                    const data = await res.json();
                     imprimirTicket(carrito, granTotalVenta, metodo, data.pedido_id);
                     limpiarCaja();
+                    await cargarInventario();
                     
                 } catch (error) {
                     guardarVentaOffline(pedido_data);
@@ -869,16 +963,16 @@
                 imprimirTicket(carrito, granTotalVenta, metodo, "OFFLINE");
                 limpiarCaja();
             }
-        }       
+        };       
 
-        window.abrirModalHistorial = function() { document.getElementById('modal-historial').style.display = 'flex'; cargarHistorialCaja(); }
-        window.cerrarModalHistorial = function() { document.getElementById('modal-historial').style.display = 'none'; }
+        window.abrirModalHistorial = function() { document.getElementById('modal-historial').style.display = 'flex'; cargarHistorialCaja(); };
+        window.cerrarModalHistorial = function() { document.getElementById('modal-historial').style.display = 'none'; };
 
         async function cargarHistorialCaja() {
             const contenedor = document.getElementById('contenido-historial');
             contenedor.innerHTML = '<p style="text-align: center;">Cargando ventas...</p>';
             try {
-                const res = await fetch('https://seori-backend.onrender.com/api/pedidos/historial-caja-hoy');
+                const res = await fetch(`${API_BASE}/api/pedidos/historial-caja-hoy`);
                 const pedidos = await res.json();
                 if (pedidos.length === 0) return contenedor.innerHTML = '<p style="text-align: center; color: #7f8c8d;">No hay ventas registradas hoy.</p>';
 
@@ -897,7 +991,7 @@
             const ventana = window.open('', '_blank', 'width=400,height=600');
             if (!ventana) return alert("⚠️ Chrome bloqueó el ticket. Por favor, mira arriba a la derecha en la barra de direcciones y permite las ventanas emergentes.");
 
-            let html = `<!DOCTYPE html><html><head><title>Ticket Seori</title><style>@page { margin: 0; } body { font-family: 'Courier New', Courier, monospace; width: 65mm; margin: 0 auto; padding: 2mm 5mm 2mm 0; font-size: 13px; color: #000; } .center { text-align: center; } .bold { font-weight: bold; } .line { border-bottom: 1px dashed #000; margin: 5px 0; } table { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; } td { padding: 2px 0; vertical-align: top; word-wrap: break-word; } .logo-ticket { width: 140px; display: block; margin: 0 auto 5px auto; filter: grayscale(100%) contrast(200%); } .desc-producto { padding-left: 5px; font-size: 13px; font-weight: bold; } .col-precio { text-align: right; width: 30%; white-space: nowrap; font-weight: bold; padding-right: 5px; } .right { text-align: right; }</style></head><body><img src="https://seori-backend.onrender.com/img/logo-seori.png" class="logo-ticket"><div class="center">Caucasia, Antioquia</div><div class="center">------------------------</div><div class="center bold" style="font-size: 17px;">PEDIDO #${numeroPedido}</div><div class="center">------------------------</div><div style="margin-bottom: 10px; font-weight: bold;">Fecha: ${new Date().toLocaleString()}</div><table>`;
+            let html = `<!DOCTYPE html><html><head><title>Ticket Seori</title><style>@page { margin: 0; } body { font-family: 'Courier New', Courier, monospace; width: 65mm; margin: 0 auto; padding: 2mm 5mm 2mm 0; font-size: 13px; color: #000; } .center { text-align: center; } .bold { font-weight: bold; } .line { border-bottom: 1px dashed #000; margin: 5px 0; } table { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; } td { padding: 2px 0; vertical-align: top; word-wrap: break-word; } .logo-ticket { width: 140px; display: block; margin: 0 auto 5px auto; filter: grayscale(100%) contrast(200%); } .desc-producto { padding-left: 5px; font-size: 13px; font-weight: bold; } .col-precio { text-align: right; width: 30%; white-space: nowrap; font-weight: bold; padding-right: 5px; } .right { text-align: right; }</style></head><body><img src="${API_BASE}/img/logo-seori.png" class="logo-ticket"><div class="center">Caucasia, Antioquia</div><div class="center">------------------------</div><div class="center bold" style="font-size: 17px;">PEDIDO #${numeroPedido}</div><div class="center">------------------------</div><div style="margin-bottom: 10px; font-weight: bold;">Fecha: ${new Date().toLocaleString()}</div><table>`;
             carritoAImprimir.forEach(item => { html += `<tr><td colspan="2" class="bold" style="font-size: 15px;">${item.cantidad}x ${item.nombre}</td></tr><tr><td class="desc-producto">${item.variante} ${item.notas ? '<br>(' + item.notas + ')' : ''}</td><td class="col-precio">$${item.precio * item.cantidad}</td></tr>`; });
             html += `</table><div class="line"></div><div class="bold right" style="font-size: 17px; padding-right: 5px;">TOTAL: $${totalPagar}</div><div class="right" style="font-size: 13px; font-weight: bold; margin-top: 5px; padding-right: 5px;">Pago: ${metodoPago}</div><div class="center" style="margin-top: 20px; font-size: 14px; font-weight: bold;">¡Gracias por tu compra!</div><script>window.onload = function() { window.print(); window.close(); }<\/script></body></html>`;
 
@@ -918,16 +1012,32 @@
 
         async function procesarCodigoBarras(codigo) {
             try {
-                const res = await fetch(`https://seori-backend.onrender.com/api/productos/codigo/${codigo}`);
-                if (!res.ok) return console.warn(`Código no encontrado: ${codigo}`);
+                const res = await fetch(`${API_BASE}/api/productos/codigo/${encodeURIComponent(codigo)}`);
+                if (!res.ok) {
+                    alert(`⚠️ Código no encontrado en inventario: ${codigo}`);
+                    return;
+                }
                 const data = await res.json();
 
                 if (data.productos.categoria_id === 1 || data.productos.categoria_id === 2) {
                     abrirModalPersonalizacion(data.productos.categoria_id, data.productos.id, data.id, data.productos.nombre_producto, data.nombre_variante, data.precio);
                 } else {
-                    agregarAlCarrito(data.productos.id, data.id, data.productos.nombre_producto, data.nombre_variante, data.precio, "");
-                    const audio = new Audio('https://actions.google.com/sounds/v1/ui/beep_short.ogg');
-                    audio.volume = 0.3; audio.play().catch(e=>console.log("Audio omitido"));
+                    const agregado = agregarAlCarrito(
+                        data.productos.id,
+                        data.id,
+                        data.productos.nombre_producto,
+                        data.nombre_variante,
+                        data.precio,
+                        "",
+                        {
+                            controla_inventario: !!data.productos.controla_inventario,
+                            stock_actual: parseInt(data.stock_actual, 10) || 0
+                        }
+                    );
+                    if (agregado) {
+                        const audio = new Audio('https://actions.google.com/sounds/v1/ui/beep_short.ogg');
+                        audio.volume = 0.3; audio.play().catch(e => console.log("Audio omitido"));
+                    }
                 }
             } catch (error) { console.error("Error al escanear código:", error); }
         }
@@ -939,16 +1049,15 @@
             const infoStickers = document.getElementById('info-stickers');
             const contenedorPremios = document.getElementById('contenedor-premios');
 
-            if(celular.length < 10) return alert("⚠️ Digita un celular válido de 10 números.");
+            if (celular.length < 10) return alert("⚠️ Digita un celular válido de 10 números.");
 
             btn.innerText = "⏳"; btn.disabled = true;
 
             try {
-                const res = await fetch(`https://seori-backend.onrender.com/api/clientes/${celular}/premios-disponibles`);
+                const res = await fetch(`${API_BASE}/api/clientes/${celular}/premios-disponibles`);
                 const data = await res.json();
 
-                // LÓGICA DE CUMPLEAÑOS (Consulta silenciosa adicional al perfil)
-                fetch(`https://seori-backend.onrender.com/api/clientes/${celular}/perfil`)
+                fetch(`${API_BASE}/api/clientes/${celular}/perfil`)
                     .then(r => r.json())
                     .then(perfil => {
                         if (perfil.existe && perfil.fecha_nacimiento) {
@@ -956,9 +1065,7 @@
                             const mesHoy = hoy.getMonth() + 1;
                             const diaHoy = hoy.getDate();
 
-                            // Ajuste para el formato de fecha que devuelve Supabase
                             const fechaParseada = new Date(perfil.fecha_nacimiento);
-                            // Usamos getUTCMonth y getUTCDate para evitar desfases de zona horaria si la fecha viene en UTC
                             const mesCumple = fechaParseada.getUTCMonth() + 1; 
                             const diaCumple = fechaParseada.getUTCDate();
 
@@ -991,24 +1098,23 @@
                     contenedorPremios.style.display = 'block';
                 } else {
                     contenedorPremios.style.display = 'none';
-                    if(data.stickers === 0) alert("Cliente nuevo o con 0 puntos.");
+                    if (data.stickers === 0) alert("Cliente nuevo o con 0 puntos.");
                     else alert(`Tiene ${data.stickers} puntos, pero aún no le alcanzan para ningún premio.`);
                 }
-            } catch(e) {
+            } catch (e) {
                 alert("Error al consultar la base de datos.");
             } finally {
                 btn.innerText = "🔍"; btn.disabled = false;
             }
-        }
+        };
 
-        // --- AGREGAR EL PREMIO AL TICKET A COSTO $0 ---
         window.aplicarPremioAlTicket = function(premio) {
             carrito.push({
                 idProducto: null, 
                 idVariante: premio.variante_id_referencia, 
                 nombre: "🎁 PREMIO FIDELIZACIÓN", 
                 variante: premio.nombre_premio, 
-                precio: 0, // ¡Gratis!
+                precio: 0,
                 cantidad: 1, 
                 notas: `Costo: ${premio.costo_stickers} puntos`,
                 isPremio: true,
@@ -1017,9 +1123,8 @@
             });
             actualizarTicket();
             document.getElementById('contenedor-premios').style.display = 'none'; 
-        }
+        };
 
-        // --- LISTAR CUMPLEAÑEROS DEL DÍA ---
         window.abrirModalListaCumples = async function() {
             const modal = document.getElementById('modal-lista-cumples');
             const contenedor = document.getElementById('contenido-lista-cumples');
@@ -1028,13 +1133,7 @@
             contenedor.innerHTML = '<p style="text-align: center; color: #555;">⏳ Buscando cumpleañeros de hoy en la base de datos...</p>';
 
             try {
-                // Hacemos una consulta directa a la base de datos a través de Supabase JS o Fetch
-                // En este caso, usaremos el backend de Render si tienes un endpoint, 
-                // o lo simularemos obteniendo todos los clientes y filtrando en el frontend.
-                // Como no modificamos el server.js, filtraremos en el cliente para ser rápidos.
-                
-                const res = await fetch(`https://seori-backend.onrender.com/api/clientes/todos`); 
-                // Asumo que tienes una ruta para ver todos los clientes. Si no, ajustamos.
+                const res = await fetch(`${API_BASE}/api/clientes/todos`); 
                 
                 if (!res.ok) {
                     contenedor.innerHTML = '<p style="text-align: center; color: red;">Error al consultar la base de datos.</p>';
@@ -1048,12 +1147,9 @@
                 
                 let cumpleaneros = clientes.filter(c => {
                     if (!c.fecha_nacimiento) return false;
-                    
-                    // Usar Date nativo y getUTC para parsear de manera segura el timestamptz que viene de Supabase
                     const fechaParseada = new Date(c.fecha_nacimiento);
                     const mesCumple = fechaParseada.getUTCMonth() + 1; 
                     const diaCumple = fechaParseada.getUTCDate();
-                    
                     return mesCumple === mesHoy && diaCumple === diaHoy;
                 });
 
@@ -1082,16 +1178,14 @@
                 contenedor.innerHTML = html;
 
             } catch (error) {
-                // Si la ruta /api/clientes/todos no existe en el server.js, mostramos un mensaje amigable
                 contenedor.innerHTML = `
                     <div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; text-align: center; font-size: 14px;">
-                        ⚠️ <strong>Actualización Requerida en el Servidor</strong><br><br>
-                        Para listar los cumpleañeros, necesitamos agregar una pequeña ruta en tu archivo <code>server.js</code>. 
-                        Avisa al administrador para realizar este ajuste.
+                        ⚠️ <strong>Error de conexión</strong><br><br>
+                        No se pudo consultar la lista de cumpleañeros en este momento.
                     </div>
                 `;
             }
-        }
+        };
         
         iniciarSistema();
     </script>
