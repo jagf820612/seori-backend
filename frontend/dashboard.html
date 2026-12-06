@@ -30,13 +30,19 @@
         .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
         .chart-box { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
         .chart-box h3 { margin: 0 0 15px 0; font-size: 16px; color: #111; text-align: center; }
+
+        /* Sección Ventas por Categoría */
+        .categoria-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; align-items: start; }
+        @media (max-width: 900px) {
+            .charts-grid, .categoria-grid { grid-template-columns: 1fr; }
+            .kpi-container { flex-direction: column; }
+        }
         
-        /* Tabla de inventario */
+        /* Tablas */
         .tabla-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
         table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
         th, td { padding: 12px; border-bottom: 1px solid #eee; }
         th { background: #f8f9fa; color: #333; }
-        .alerta-stock { color: #e74c3c; font-weight: bold; background: #fadbd8; padding: 3px 8px; border-radius: 4px; }
     </style>
 </head>
 <body>
@@ -95,8 +101,33 @@
         </div>
     </div>
 
-<!-- NUEVA ZONA: Historial Consolidado de Ventas -->
+    <!-- ZONA: Ventas por Categoría -->
     <div class="tabla-container" style="margin-bottom: 25px;">
+        <h3 style="margin-top:0;">🗂️ Valor de Ventas por Categoría</h3>
+        <div class="categoria-grid">
+            <div>
+                <canvas id="chartVentasCategoria"></canvas>
+            </div>
+            <div style="max-height: 320px; overflow-y: auto;">
+                <table>
+                    <thead style="position: sticky; top: 0; background: #f8f9fa; z-index: 1;">
+                        <tr>
+                            <th>Categoría</th>
+                            <th style="text-align: center;">Unidades</th>
+                            <th style="text-align: center;">% del Total</th>
+                            <th style="text-align: right;">Valor Ventas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-ventas-categoria">
+                        <tr><td colspan="4" style="text-align:center;">Cargando categorías...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ZONA: Historial Consolidado de Ventas -->
+    <div class="tabla-container">
         <h3 style="margin-top:0;">📋 Historial Consolidado de Productos Vendidos</h3>
         <div style="max-height: 300px; overflow-y: auto;">
             <table>
@@ -114,40 +145,20 @@
         </div>
     </div>
 
-    <!-- Zona de Inventario en Tiempo Real -->
-    <div class="tabla-container">
-        <h3 style="margin-top:0;">📦 Estado del Inventario (Stock)</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th>Producto / Variante</th>
-                    <th>Stock Actual</th>
-                    <th>Stock Mínimo Ideal</th>
-                    <th>Estado</th>
-                </tr>
-            </thead>
-            <tbody id="tabla-inventario">
-                <tr><td colspan="4" style="text-align:center;">Cargando inventario...</td></tr>
-            </tbody>
-        </table>
-    </div>
-
     <script>
+        const API_BASE = window.location.origin;
+
         // Validar que sea admin
         if (localStorage.getItem('rol_activo') !== 'admin') window.location.href = 'login.html';
 
         // Variables para destruir gráficas viejas al recargar
-        let objChartTop, objChartPeor, objChartHoras, objChartDias;
+        let objChartTop, objChartPeor, objChartHoras, objChartDias, objChartCategoria;
 
-        // Configurar fechas por defecto (Día actual)
         document.addEventListener('DOMContentLoaded', () => {
             const hoy = new Date();
-            // Ajustamos a hora local Colombia rápido para el input
-            const offset = -5 * 60; // Minutos
+            const offset = -5 * 60;
             const local = new Date(hoy.getTime() + offset * 60 * 1000);
             const fechaStr = local.toISOString().split('T')[0];
-            
-            // Por defecto consulta desde hace 7 días hasta hoy
             const hace7Dias = new Date(local.getTime() - (7 * 24 * 60 * 60 * 1000)).toISOString().split('T')[0];
             
             document.getElementById('fecha-inicio').value = hace7Dias;
@@ -157,48 +168,47 @@
         });
 
         async function cargarDashboard() {
-            // Preparar las fechas para enviar al servidor (Agregamos horas para cubrir el día completo)
             const fInicio = document.getElementById('fecha-inicio').value + "T00:00:00.000-05:00";
             const fFin = document.getElementById('fecha-fin').value + "T23:59:59.999-05:00";
 
             try {
-                // Modifica esta URL con la tuya de Render
-                const res = await fetch(`https://seori-backend.onrender.com/api/reportes/dashboard?inicio=${fInicio}&fin=${fFin}`);
+                const res = await fetch(`${API_BASE}/api/reportes/dashboard?inicio=${encodeURIComponent(fInicio)}&fin=${encodeURIComponent(fFin)}`);
                 const data = await res.json();
 
+                const totalIngresos = parseFloat(data.totalIngresos) || 0;
+                const ranking = data.rankingProductos || [];
+                const ventasCategoria = data.ventasPorCategoria || [];
+
                 // 1. Llenar KPIs
-                document.getElementById('kpi-ingresos').innerText = "$" + data.totalIngresos.toLocaleString('es-CO');
-                document.getElementById('kpi-pedidos').innerText = data.totalPedidos;
+                document.getElementById('kpi-ingresos').innerText = "$" + totalIngresos.toLocaleString('es-CO');
+                document.getElementById('kpi-pedidos').innerText = data.totalPedidos || 0;
                 
-                if (data.rankingProductos.length > 0) {
-                    const top = data.rankingProductos[0];
+                if (ranking.length > 0) {
+                    const top = ranking[0];
                     document.getElementById('kpi-estrella').innerText = `${top.nombre} (${top.cantidad} unds)`;
                 } else {
                     document.getElementById('kpi-estrella').innerText = "Sin ventas en este rango";
                 }
 
                 // 2. Preparar Datos para Gráficas
-                const top5 = data.rankingProductos.slice(0, 5);
-                // Para los menos vendidos, invertimos la lista, tomamos 5 y los ordenamos ascendente
-                const peores5 = [...data.rankingProductos].reverse().slice(0, 5);
+                const top5 = ranking.slice(0, 5);
+                const peores5 = [...ranking].reverse().slice(0, 5);
 
                 dibujarGraficaTopVentas(top5);
                 dibujarGraficaPeorVentas(peores5);
-                dibujarGraficaHoras(data.ventasPorHora);
-                dibujarGraficaDias(data.ventasPorDia, fInicio, fFin);;
-                // Llenar el consolidado completo
-                llenarTablaConsolidados(data.rankingProductos);
+                dibujarGraficaHoras(data.ventasPorHora || Array(24).fill(0));
+                dibujarGraficaDias(data.ventasPorDia || {}, fInicio, fFin);
 
-                // 3. Llenar Tabla de Inventario
-                llenarTablaInventario(data.inventario);
+                // 3. Ventas por Categoría y Consolidado
+                dibujarGraficaVentasCategoria(ventasCategoria);
+                llenarTablaVentasCategoria(ventasCategoria);
+                llenarTablaConsolidados(ranking);
 
             } catch (error) {
                 console.error(error);
                 alert("Error al cargar estadísticas.");
             }
         }
-
-        // --- FUNCIONES DE DIBUJO DE GRÁFICAS (CHART.JS) ---
 
         function dibujarGraficaTopVentas(datos) {
             const ctx = document.getElementById('chartTopVentas').getContext('2d');
@@ -232,7 +242,7 @@
                         backgroundColor: '#e74c3c'
                     }]
                 },
-                options: { responsive: true, indexAxis: 'y', scales: { x: { beginAtZero: true } } } // Gráfica horizontal
+                options: { responsive: true, indexAxis: 'y', scales: { x: { beginAtZero: true } } }
             });
         }
 
@@ -240,7 +250,6 @@
             const ctx = document.getElementById('chartHoras').getContext('2d');
             if (objChartHoras) objChartHoras.destroy();
 
-            // Labels de 0 a 23 horas
             const labels = Array.from({length: 24}, (_, i) => `${i}:00`);
 
             objChartHoras = new Chart(ctx, {
@@ -253,7 +262,7 @@
                         borderColor: '#3498db',
                         backgroundColor: 'rgba(52, 152, 219, 0.2)',
                         fill: true,
-                        tension: 0.4 // Curvas suaves
+                        tension: 0.4
                     }]
                 },
                 options: { responsive: true, scales: { y: { beginAtZero: true } } }
@@ -265,8 +274,6 @@
             if (objChartDias) objChartDias.destroy();
 
             const ordenDias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-            
-            // 1. Calcular cuántos Lunes, Martes, etc., hubo en el rango seleccionado
             let conteoDiasRango = { 'Lunes':0, 'Martes':0, 'Miércoles':0, 'Jueves':0, 'Viernes':0, 'Sábado':0, 'Domingo':0 };
             
             let fechaActual = new Date(strInicio);
@@ -275,16 +282,13 @@
 
             while(fechaActual <= fechaFinal) {
                 conteoDiasRango[nombresDias[fechaActual.getUTCDay()]]++;
-                fechaActual.setUTCDate(fechaActual.getUTCDate() + 1); // Sumar un día
+                fechaActual.setUTCDate(fechaActual.getUTCDate() + 1);
             }
 
-            // 2. Calcular el promedio (Total acumulado / Cantidad de días reales)
             const dataPromedio = ordenDias.map(dia => {
                 const totalAcumulado = objetoDias[dia] || 0;
-                const vecesQuePasoEseDia = conteoDiasRango[dia] || 1; // Evitar división por cero
-                
+                const vecesQuePasoEseDia = conteoDiasRango[dia] || 1;
                 if (totalAcumulado === 0) return 0;
-                // Redondeamos a 1 decimal (Ej: 32.5 pedidos promedio)
                 return parseFloat((totalAcumulado / vecesQuePasoEseDia).toFixed(1)); 
             });
 
@@ -303,7 +307,6 @@
                     plugins: {
                         tooltip: {
                             callbacks: {
-                                // Truco para mostrar el acumulado al pasar el mouse
                                 afterLabel: function(context) {
                                     const dia = context.label;
                                     const acumulado = objetoDias[dia] || 0;
@@ -317,58 +320,102 @@
             });
         }
 
-        // --- TABLA DE INVENTARIO ---
-        function llenarTablaInventario(inventario) {
-            const tbody = document.getElementById('tabla-inventario');
-            tbody.innerHTML = '';
+        function dibujarGraficaVentasCategoria(categorias) {
+            const ctx = document.getElementById('chartVentasCategoria').getContext('2d');
+            if (objChartCategoria) objChartCategoria.destroy();
 
-            if(inventario.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">No hay productos con control de stock activado.</td></tr>';
-                return;
-            }
+            const colores = ['#111111', '#27ae60', '#3498db', '#f39c12', '#9b59b6', '#e74c3c', '#16a085', '#7f8c8d'];
 
-            // Ordenar alfabéticamente
-            inventario.sort((a,b) => a.productos.nombre_producto.localeCompare(b.productos.nombre_producto));
-
-            inventario.forEach(item => {
-                const nombre = `<strong>${item.productos.nombre_producto}</strong> <br><small style="color:#666;">${item.nombre_variante}</small>`;
-                
-                let estadoHtml = `<span style="color:#27ae60; font-weight:bold;">Suficiente</span>`;
-                if (item.stock_actual <= item.stock_minimo) {
-                    estadoHtml = `<span class="alerta-stock">⚠️ Stock Bajo</span>`;
+            objChartCategoria = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: categorias.map(c => c.categoria),
+                    datasets: [{
+                        label: 'Ventas ($)',
+                        data: categorias.map(c => parseFloat(c.ingresos) || 0),
+                        backgroundColor: categorias.map((_, idx) => colores[idx % colores.length])
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = parseFloat(context.raw) || 0;
+                                    return `Ventas: $${val.toLocaleString('es-CO')}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + Number(value).toLocaleString('es-CO');
+                                }
+                            }
+                        }
+                    }
                 }
-                if (item.stock_actual === 0) {
-                    estadoHtml = `<span class="alerta-stock" style="background:#e74c3c; color:white;">Agotado</span>`;
-                }
-
-                tbody.innerHTML += `
-                    <tr>
-                        <td>${nombre}</td>
-                        <td style="font-size:16px; font-weight:bold;">${item.stock_actual}</td>
-                        <td style="color:#666;">${item.stock_minimo}</td>
-                        <td>${estadoHtml}</td>
-                    </tr>
-                `;
             });
         }
 
-        // --- TABLA DE HISTORIAL CONSOLIDADO ---
+        function llenarTablaVentasCategoria(categorias) {
+            const tbody = document.getElementById('tabla-ventas-categoria');
+            tbody.innerHTML = '';
+
+            if (!categorias || categorias.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px;">No se registraron ventas por categoría en este rango.</td></tr>';
+                return;
+            }
+
+            const totalCategorias = categorias.reduce((acc, c) => acc + (parseFloat(c.ingresos) || 0), 0);
+            let totalUnidades = 0;
+
+            categorias.forEach(c => {
+                const ingresos = parseFloat(c.ingresos) || 0;
+                const unidades = parseInt(c.unidades, 10) || 0;
+                totalUnidades += unidades;
+                const pct = totalCategorias > 0 ? ((ingresos / totalCategorias) * 100).toFixed(1) : '0.0';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${c.categoria}</strong></td>
+                        <td style="text-align: center;">${unidades}</td>
+                        <td style="text-align: center; color: #555;">${pct}%</td>
+                        <td style="text-align: right; color: #27ae60; font-weight: bold;">$${ingresos.toLocaleString('es-CO')}</td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML += `
+                <tr style="background: #f8f9fa; border-top: 2px solid #ddd;">
+                    <td><strong>TOTAL</strong></td>
+                    <td style="text-align: center;"><strong>${totalUnidades}</strong></td>
+                    <td style="text-align: center;"><strong>100%</strong></td>
+                    <td style="text-align: right; color: #111; font-weight: bold;">$${totalCategorias.toLocaleString('es-CO')}</td>
+                </tr>
+            `;
+        }
+
         function llenarTablaConsolidados(ranking) {
             const tbody = document.getElementById('tabla-consolidados');
             tbody.innerHTML = '';
 
-            if(ranking.length === 0) {
+            if (ranking.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding: 20px;">No se registraron ventas en este rango de fechas.</td></tr>';
                 return;
             }
 
-            // El servidor ya nos manda la data agrupada y sumada, del más vendido al menos vendido.
             ranking.forEach(item => {
                 tbody.innerHTML += `
                     <tr>
                         <td><strong>${item.nombre}</strong></td>
                         <td style="text-align: center; font-size: 15px; font-weight: bold; background: #f1f2f6;">${item.cantidad}</td>
-                        <td style="text-align: right; color: #27ae60; font-weight: bold;">$${item.ingresos.toLocaleString('es-CO')}</td>
+                        <td style="text-align: right; color: #27ae60; font-weight: bold;">$${(parseFloat(item.ingresos) || 0).toLocaleString('es-CO')}</td>
                     </tr>
                 `;
             });
