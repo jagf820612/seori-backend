@@ -905,30 +905,52 @@ app.post('/api/gastos', async (req, res) => {
 app.get('/api/reportes/dashboard', async (req, res) => {
     try {
         const { inicio, fin } = req.query;
-        const { data: pedidos, error: errPedidos } = await supabase
-            .from('pedidos')
-            .select(`id, fecha_hora, total, estado, detalle_pedidos ( cantidad, subtotal, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )`)
-            .gte('fecha_hora', inicio).lte('fecha_hora', fin).neq('estado', 'Cancelado');
+        const [{ data: categorias, error: errCat }, { data: pedidos, error: errPedidos }] = await Promise.all([
+            supabase.from('categorias').select('id, nombre'),
+            supabase
+                .from('pedidos')
+                .select(`id, fecha_hora, total, estado, detalle_pedidos ( cantidad, subtotal, producto_variantes ( nombre_variante, productos ( nombre_producto, categoria_id ) ) )`)
+                .gte('fecha_hora', inicio)
+                .lte('fecha_hora', fin)
+                .neq('estado', 'Cancelado')
+        ]);
+        if (errCat) throw errCat;
         if (errPedidos) throw errPedidos;
+
+        const mapaCategorias = {};
+        (categorias || []).forEach(c => {
+            mapaCategorias[c.id] = c.nombre;
+        });
 
         let ventasTotales = 0;
         const ventasPorHora = Array(24).fill(0);
         const ventasPorDia = { 'Domingo': 0, 'Lunes': 0, 'Martes': 0, 'Miércoles': 0, 'Jueves': 0, 'Viernes': 0, 'Sábado': 0 };
         const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
         const rankingProductos = {};
+        const ventasCategoriaMap = {};
 
         pedidos.forEach(p => {
-            ventasTotales += parseFloat(p.total);
+            ventasTotales += parseFloat(p.total) || 0;
             const fechaCol = new Date(new Date(p.fecha_hora).getTime() - (5 * 60 * 60 * 1000));
             ventasPorHora[fechaCol.getUTCHours()] += 1;
             ventasPorDia[diasSemana[fechaCol.getUTCDay()]] += 1;
 
             p.detalle_pedidos.forEach(d => {
-                const cat = d.producto_variantes?.productos?.categoria_id;
+                const catId = d.producto_variantes?.productos?.categoria_id;
+                const nombreCat = mapaCategorias[catId] || (catId ? `Categoría #${catId}` : 'Sin categoría');
+                const subtotal = parseFloat(d.subtotal) || 0;
+                const cantidad = parseInt(d.cantidad, 10) || 0;
+
+                if (!ventasCategoriaMap[nombreCat]) {
+                    ventasCategoriaMap[nombreCat] = { categoria: nombreCat, categoria_id: catId || null, ingresos: 0, unidades: 0 };
+                }
+                ventasCategoriaMap[nombreCat].ingresos += subtotal;
+                ventasCategoriaMap[nombreCat].unidades += cantidad;
+
                 const nombre = `${d.producto_variantes?.productos?.nombre_producto} (${d.producto_variantes?.nombre_variante})`;
-                if (!rankingProductos[nombre]) rankingProductos[nombre] = { cantidad: 0, categoria: cat, ingresos: 0 };
-                rankingProductos[nombre].cantidad += d.cantidad;
-                rankingProductos[nombre].ingresos += d.subtotal;
+                if (!rankingProductos[nombre]) rankingProductos[nombre] = { cantidad: 0, categoria: catId, ingresos: 0 };
+                rankingProductos[nombre].cantidad += cantidad;
+                rankingProductos[nombre].ingresos += subtotal;
             });
         });
 
@@ -936,18 +958,16 @@ app.get('/api/reportes/dashboard', async (req, res) => {
             .map(k => ({ nombre: k, ...rankingProductos[k] }))
             .sort((a, b) => b.cantidad - a.cantidad);
 
-        const { data: inventario, error: errInv } = await supabase
-            .from('producto_variantes')
-            .select(`stock_actual, stock_minimo, nombre_variante, productos ( nombre_producto, categoria_id, controla_inventario )`);
-        if (errInv) throw errInv;
+        const ventasPorCategoria = Object.values(ventasCategoriaMap)
+            .sort((a, b) => b.ingresos - a.ingresos);
 
         res.json({
             totalIngresos: ventasTotales,
             totalPedidos: pedidos.length,
             ventasPorHora,
             ventasPorDia,
-            rankingProductos: rankingArray,
-            inventario: inventario.filter(i => i.productos?.controla_inventario)
+            ventasPorCategoria,
+            rankingProductos: rankingArray
         });
     } catch (error) {
         console.error("Error en Dashboard:", error);
