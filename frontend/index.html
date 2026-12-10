@@ -114,6 +114,16 @@
         .modal-total { font-size: 18px; font-weight: bold; color: #111111; }
         .btn-modal-add { background: #111111; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
         .btn-modal-cancel { background: #7f8c8d; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+        /* HISTORIAL: BUSCADOR, NOTAS E IMPRIMIR FACTURA */
+        .barra-busqueda-historial { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
+        .input-buscar-pedido { flex: 1; padding: 9px 12px; border: 1px solid #dcdde1; border-radius: 6px; font-size: 13px; outline: none; }
+        .input-buscar-pedido:focus { border-color: #111111; }
+        .btn-limpiar-busqueda { background: #f1f2f6; color: #333; border: 1px solid #dcdde1; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-imprimir-factura { background: #111111; color: #ffffff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-imprimir-factura:hover { background: #333333; }
+        .caja-observaciones-pedido { background: #fff8e1; border-left: 3px solid #f39c12; padding: 7px 10px; border-radius: 4px; font-size: 12px; color: #5d4037; margin-bottom: 10px; }
+        .nota-item-historial { display: block; color: #0f5132; background: #d1e7dd; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-top: 3px; }
     </style>
 </head>
 <body>
@@ -303,10 +313,14 @@
 
     <!-- MODAL HISTORIAL DE CAJA -->
     <div class="modal-overlay" id="modal-historial">
-        <div class="modal-box" style="width: 600px; display: flex; flex-direction: column;">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 15px;">
+        <div class="modal-box" style="width: 640px; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 12px;">
                 <h2 style="margin: 0; font-size: 20px; color: #111111;">🕒 Historial de Ventas (Hoy)</h2>
-                <button onclick="cerrarModalHistorial()" style="background: #e74c3c; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold;">Cerrar</button>
+                <button type="button" onclick="cerrarModalHistorial()" style="background: #e74c3c; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold;">Cerrar</button>
+            </div>
+            <div class="barra-busqueda-historial">
+                <input type="text" id="buscar-pedido-historial" class="input-buscar-pedido" placeholder="Consultar por N° de pedido (ej. 12), producto o nota..." oninput="renderizarHistorialFiltrado()">
+                <button type="button" class="btn-limpiar-busqueda" onclick="limpiarFiltroHistorial()">Limpiar</button>
             </div>
             <div id="contenido-historial" style="overflow-y: auto; flex-grow: 1;"></div>
         </div>
@@ -434,6 +448,7 @@
         let merchTemporal = null; 
         let turnoActualId = null;
         let granTotalVenta = 0; 
+        let historialVentasHoy = [];
 
         async function iniciarSistema() {
             try {
@@ -965,27 +980,183 @@
             }
         };       
 
-        window.abrirModalHistorial = function() { document.getElementById('modal-historial').style.display = 'flex'; cargarHistorialCaja(); };
+        // --- HISTORIAL DE CAJA: CONSULTA CON NOTAS E IMPRESIÓN DE FACTURA ---
+        window.abrirModalHistorial = function() {
+            document.getElementById('modal-historial').style.display = 'flex';
+            const inp = document.getElementById('buscar-pedido-historial');
+            if (inp) inp.value = '';
+            cargarHistorialCaja();
+        };
         window.cerrarModalHistorial = function() { document.getElementById('modal-historial').style.display = 'none'; };
+
+        window.limpiarFiltroHistorial = function() {
+            const inp = document.getElementById('buscar-pedido-historial');
+            if (inp) inp.value = '';
+            renderizarHistorialFiltrado();
+        };
+
+        window.renderizarHistorialFiltrado = function() {
+            const contenedor = document.getElementById('contenido-historial');
+            const consulta = (document.getElementById('buscar-pedido-historial')?.value || '').trim().toLowerCase().replace(/^#/, '');
+
+            if (!Array.isArray(historialVentasHoy) || historialVentasHoy.length === 0) {
+                contenedor.innerHTML = '<p style="text-align: center; color: #7f8c8d;">No hay ventas registradas hoy.</p>';
+                return;
+            }
+
+            const filtrados = !consulta
+                ? historialVentasHoy
+                : historialVentasHoy.filter(p => {
+                    const idMatch = String(p.pedido_id || '').toLowerCase().includes(consulta);
+                    const obsMatch = (p.observaciones || '').toLowerCase().includes(consulta);
+                    const detMatch = (p.detalles || []).some(d =>
+                        (d.nombre || '').toLowerCase().includes(consulta) ||
+                        (d.variante || '').toLowerCase().includes(consulta) ||
+                        (d.notas || '').toLowerCase().includes(consulta)
+                    );
+                    return idMatch || obsMatch || detMatch;
+                });
+
+            if (filtrados.length === 0) {
+                contenedor.innerHTML = `<p style="text-align: center; color: #7f8c8d;">No se encontraron pedidos que coincidan con "${consulta}".</p>`;
+                return;
+            }
+
+            let html = '';
+            filtrados.forEach(p => {
+                const colorEstado = p.estado === 'Completado' ? '#27ae60' : '#f39c12';
+                const obsHtml = p.observaciones
+                    ? `<div class="caja-observaciones-pedido"><strong>📝 Observaciones del pedido:</strong> ${p.observaciones}</div>`
+                    : '';
+
+                let detallesHtml = '';
+                (p.detalles || []).forEach(d => {
+                    const notaHtml = d.notas ? `<span class="nota-item-historial">✏️ Nota: ${d.notas}</span>` : '';
+                    detallesHtml += `
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 14px; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dashed #ececec;">
+                            <span>
+                                <strong>${d.cantidad}x</strong> ${d.nombre}
+                                ${d.variante ? `<small style="color: #7f8c8d;">(${d.variante})</small>` : ''}
+                                ${notaHtml}
+                            </span>
+                            <strong>$${d.subtotal}</strong>
+                        </div>
+                    `;
+                });
+
+                html += `
+                    <div style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px; flex-wrap: wrap;">
+                            <strong style="font-size: 16px;">Pedido #${p.pedido_id} <span style="color: #7f8c8d; font-weight: normal; font-size: 14px;">(${p.hora})</span></strong>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span style="background: ${colorEstado}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${p.estado}</span>
+                                <button type="button" class="btn-imprimir-factura" onclick="imprimirFacturaPedido(${p.pedido_id})">🖨️ Imprimir Factura</button>
+                            </div>
+                        </div>
+                        ${obsHtml}
+                        <div style="margin-bottom: 10px;">${detallesHtml}</div>
+                        <div style="display: flex; justify-content: space-between; border-top: 1px dashed #ccc; padding-top: 10px; font-size: 15px;">
+                            <span style="color: #7f8c8d;">Pago: ${p.metodo_pago}</span>
+                            <strong style="font-size: 16px;">Total: $${p.total}</strong>
+                        </div>
+                    </div>
+                `;
+            });
+            contenedor.innerHTML = html;
+        };
 
         async function cargarHistorialCaja() {
             const contenedor = document.getElementById('contenido-historial');
             contenedor.innerHTML = '<p style="text-align: center;">Cargando ventas...</p>';
             try {
                 const res = await fetch(`${API_BASE}/api/pedidos/historial-caja-hoy`);
-                const pedidos = await res.json();
-                if (pedidos.length === 0) return contenedor.innerHTML = '<p style="text-align: center; color: #7f8c8d;">No hay ventas registradas hoy.</p>';
-
-                let html = '';
-                pedidos.forEach(p => {
-                    const colorEstado = p.estado === 'Completado' ? '#27ae60' : '#f39c12';
-                    html += `<div style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;"><div style="display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;"><strong style="font-size: 16px;">Pedido #${p.pedido_id} <span style="color: #7f8c8d; font-weight: normal; font-size: 14px;">(${p.hora})</span></strong><span style="background: ${colorEstado}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${p.estado}</span></div><div style="margin-bottom: 10px;">`;
-                    p.detalles.forEach(d => { html += `<div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px;"><span><strong>${d.cantidad}x</strong> ${d.nombre} ${d.variante ? `<br><small style="color: #7f8c8d;">${d.variante}</small>` : ''}</span><strong>$${d.subtotal}</strong></div>`; });
-                    html += `</div><div style="display: flex; justify-content: space-between; border-top: 1px dashed #ccc; padding-top: 10px; font-size: 15px;"><span style="color: #7f8c8d;">Pago: ${p.metodo_pago}</span><strong style="font-size: 16px;">Total: $${p.total}</strong></div></div>`;
-                });
-                contenedor.innerHTML = html;
-            } catch (error) { contenedor.innerHTML = '<p style="text-align: center; color: red;">Error al cargar el historial.</p>'; }
+                historialVentasHoy = await res.json();
+                renderizarHistorialFiltrado();
+            } catch (error) {
+                contenedor.innerHTML = '<p style="text-align: center; color: red;">Error al cargar el historial.</p>';
+            }
         }
+
+        window.imprimirFacturaPedido = function(pedidoId) {
+            const pedido = historialVentasHoy.find(p => Number(p.pedido_id) === Number(pedidoId));
+            if (!pedido) return alert("⚠️ No se encontró el detalle del pedido para imprimir.");
+
+            const ventana = window.open('', '_blank', 'width=400,height=650');
+            if (!ventana) {
+                return alert("⚠️ Chrome bloqueó la factura. Por favor, permite las ventanas emergentes en la barra de direcciones.");
+            }
+
+            const fmtMoney = (n) => Number(n || 0).toLocaleString('es-CO');
+            let filasHtml = '';
+            (pedido.detalles || []).forEach(d => {
+                const cant = Number(d.cantidad) || 1;
+                const sub = Number(d.subtotal) || 0;
+                const unit = cant > 0 ? Math.round(sub / cant) : sub;
+                filasHtml += `
+                    <tr>
+                        <td colspan="2" class="bold" style="font-size: 14px;">${cant}x ${d.nombre || 'Producto'}</td>
+                    </tr>
+                    <tr>
+                        <td class="desc-producto">
+                            ${d.variante ? d.variante + '<br>' : ''}
+                            <small>V. Unit: $${fmtMoney(unit)}</small>
+                            ${d.notas ? `<br><small>Nota: ${d.notas}</small>` : ''}
+                        </td>
+                        <td class="col-precio">$${fmtMoney(sub)}</td>
+                    </tr>
+                `;
+            });
+
+            const obsBlock = pedido.observaciones
+                ? `<div class="line"></div><div style="font-size: 12px; font-weight: bold;">Observaciones: ${pedido.observaciones}</div>`
+                : '';
+
+            const html = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Factura #${pedido.pedido_id}</title>
+                    <style>
+                        @page { margin: 0; }
+                        body { font-family: 'Courier New', Courier, monospace; width: 65mm; margin: 0 auto; padding: 2mm 5mm 2mm 0; font-size: 12px; color: #000; }
+                        .center { text-align: center; }
+                        .bold { font-weight: bold; }
+                        .line { border-bottom: 1px dashed #000; margin: 6px 0; }
+                        table { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: fixed; }
+                        td { padding: 2px 0; vertical-align: top; word-wrap: break-word; }
+                        .logo-ticket { width: 130px; display: block; margin: 0 auto 4px auto; filter: grayscale(100%) contrast(200%); }
+                        .desc-producto { padding-left: 5px; font-size: 12px; font-weight: bold; }
+                        .col-precio { text-align: right; width: 32%; white-space: nowrap; font-weight: bold; padding-right: 5px; }
+                        .right { text-align: right; }
+                    </style>
+                </head>
+                <body>
+                    <img src="${API_BASE}/img/logo-seori.png" class="logo-ticket" onerror="this.style.display='none'">
+                    <div class="center bold" style="font-size: 14px;">SEORI KOREAN ICE</div>
+                    <div class="center">Caucasia, Antioquia</div>
+                    <div class="line"></div>
+                    <div class="center bold" style="font-size: 16px;">FACTURA / PEDIDO #${pedido.pedido_id}</div>
+                    <div class="line"></div>
+                    <div style="margin-bottom: 6px; font-size: 12px;">
+                        <div><strong>Hora:</strong> ${pedido.hora || '-'}</div>
+                        <div><strong>Estado:</strong> ${pedido.estado || '-'}</div>
+                        <div><strong>Pago:</strong> ${pedido.metodo_pago || '-'}</div>
+                    </div>
+                    <div class="line"></div>
+                    <table>${filasHtml}</table>
+                    ${obsBlock}
+                    <div class="line"></div>
+                    <div class="bold right" style="font-size: 16px; padding-right: 5px;">TOTAL: $${fmtMoney(pedido.total)}</div>
+                    <div class="center" style="margin-top: 16px; font-size: 12px; font-weight: bold;">¡Gracias por tu compra!</div>
+                    <script>window.onload = function() { window.print(); window.close(); }<\/script>
+                </body>
+                </html>
+            `;
+
+            ventana.document.write(html);
+            ventana.document.close();
+        };
 
         function imprimirTicket(carritoAImprimir, totalPagar, metodoPago, numeroPedido) {
             const ventana = window.open('', '_blank', 'width=400,height=600');
@@ -1191,3 +1362,4 @@
     </script>
 </body>
 </html>
+```[cite: 10]
