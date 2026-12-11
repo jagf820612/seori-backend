@@ -423,6 +423,31 @@ app.put('/api/productos/:id/estado', async (req, res) => {
     }
 });
 
+app.put('/api/variantes/:id/precio', async (req, res) => {
+    try {
+        const varianteId = parseInt(req.params.id, 10);
+        const nuevoPrecio = parseFloat(req.body.precio);
+
+        if (!varianteId || !Number.isFinite(nuevoPrecio) || nuevoPrecio < 0) {
+            return res.status(400).json({ error: 'Precio inválido' });
+        }
+
+        const { data, error } = await supabase
+            .from('producto_variantes')
+            .update({ precio: nuevoPrecio })
+            .eq('id', varianteId)
+            .select()
+            .maybeSingle();
+
+        if (error) throw error;
+        if (!data) return res.status(404).json({ error: 'Variante no encontrada' });
+
+        res.json({ mensaje: 'Precio actualizado correctamente', variante: data });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 app.get('/api/productos', async (req, res) => {
     try {
         const { data, error } = await supabase
@@ -548,9 +573,36 @@ app.post('/api/productos', async (req, res) => {
 
 app.post('/api/productos/masivo', async (req, res) => {
     try {
-        for (const item of req.body) {
+        if (!Array.isArray(req.body) || req.body.length === 0) {
+            return res.status(400).json({ error: 'No se recibieron productos para cargar' });
+        }
+
+        for (let idx = 0; idx < req.body.length; idx++) {
+            const item = req.body[idx];
             const nombreLimpio = (item.nombre_producto || '').trim();
             const catId = parseInt(item.categoria_id, 10);
+            const precioNum = parseFloat(item.precio);
+            const codBarras = (item.codigo_barras || '').trim() || null;
+
+            if (!nombreLimpio || !catId || !Number.isFinite(precioNum) || precioNum < 0) {
+                return res.status(400).json({
+                    error: `Fila ${idx + 2} inválida: verifica nombre_producto, categoria_id y precio.`
+                });
+            }
+
+            if (codBarras) {
+                const { data: codExistente } = await supabase
+                    .from('producto_variantes')
+                    .select('id, nombre_variante, productos ( nombre_producto )')
+                    .eq('codigo_barras', codBarras)
+                    .maybeSingle();
+                if (codExistente) {
+                    return res.status(409).json({
+                        error: `El código de barras "${codBarras}" ya pertenece a "${codExistente.productos?.nombre_producto || 'Producto'} (${codExistente.nombre_variante})".`
+                    });
+                }
+            }
+
             let { data: productoExistente } = await supabase
                 .from('productos').select('id').eq('nombre_producto', nombreLimpio).eq('categoria_id', catId).maybeSingle();
 
@@ -566,11 +618,11 @@ app.post('/api/productos/masivo', async (req, res) => {
 
             const { error: varError } = await supabase.from('producto_variantes').insert([{
                 producto_id: idProductoMaestro,
-                nombre_variante: item.nombre_variante || 'Única',
-                precio: parseFloat(item.precio),
+                nombre_variante: (item.nombre_variante || 'Única').trim(),
+                precio: precioNum,
                 stock_actual: parseInt(item.stock_actual, 10) || 0,
                 stock_minimo: parseInt(item.stock_minimo, 10) || 0,
-                codigo_barras: item.codigo_barras || null
+                codigo_barras: codBarras
             }]);
             if (varError) throw varError;
         }
@@ -1059,6 +1111,36 @@ app.put('/api/clientes/:celular', async (req, res) => {
         res.json({ success: true, ganoSticker, totalStickers: nuevosStickers });
     } catch (error) {
         res.status(500).json({ error: 'Error interno' });
+    }
+});
+
+app.get('/api/admin/top-clientes', async (req, res) => {
+    try {
+        const [{ data: clientes, error: errCli }, { data: premios, error: errPrem }] = await Promise.all([
+            supabase
+                .from('clientes')
+                .select('celular, nombre, cantidad_stickers')
+                .order('cantidad_stickers', { ascending: false })
+                .limit(20),
+            supabase
+                .from('premios_fidelizacion')
+                .select('costo_stickers, producto_variantes ( nombre_variante, productos ( nombre_producto ) )')
+                .eq('estado', true)
+                .order('costo_stickers', { ascending: true })
+        ]);
+
+        if (errCli) throw errCli;
+        if (errPrem) throw errPrem;
+
+        res.json({
+            clientes: clientes || [],
+            premios: (premios || []).map(p => ({
+                costo_stickers: p.costo_stickers,
+                nombre_premio: `${p.producto_variantes?.productos?.nombre_producto || 'Premio'} (${p.producto_variantes?.nombre_variante || 'Única'})`
+            }))
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
     }
 });
 
