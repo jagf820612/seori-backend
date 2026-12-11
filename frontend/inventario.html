@@ -30,11 +30,15 @@
         .error { color: #e74c3c; }
 
         .contenedor { display: flex; gap: 20px; max-width: 1200px; margin: 0 auto; align-items: flex-start; }
+        @media (max-width: 900px) {
+            .contenedor { flex-direction: column; }
+            .panel-form, .panel-tabla { width: 100% !important; }
+        }
         
-        .panel-form { background: white; padding: 20px; border-radius: 8px; width: 40%; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; border-top: 4px solid #111111; }
+        .panel-form { background: white; padding: 20px; border-radius: 8px; width: 35%; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; border-top: 4px solid #111111; }
         .grupo-input { margin-bottom: 15px; }
         label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px; color: #555555; }
-        input[type="text"], input[type="number"] { width: 100%; padding: 10px; border: 1px solid #dcdde1; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 10px; border: 1px solid #dcdde1; border-radius: 6px; box-sizing: border-box; font-size: 14px; background: white; }
         
         .caja-variantes { background: #f1f2f6; padding: 15px; border-radius: 6px; margin-bottom: 15px; }
         .fila-variante { display: flex; gap: 10px; margin-bottom: 10px; align-items: end; }
@@ -43,11 +47,32 @@
         .btn-guardar { width: 100%; padding: 12px; background: #111111; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; margin-top: 10px; transition: background 0.2s; }
         .btn-guardar:hover { background: #333333; }
         
-        .panel-tabla { background: white; padding: 20px; border-radius: 8px; width: 60%; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; }
+        .panel-tabla { background: white; padding: 20px; border-radius: 8px; width: 65%; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; overflow-x: auto; }
+        .barra-filtro { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
+        .barra-filtro h3 { margin: 0; font-size: 16px; color: #111111; }
+        .filtro-control { display: flex; align-items: center; gap: 8px; }
+        .filtro-control label { margin: 0; white-space: nowrap; }
+        .filtro-control select { width: auto; min-width: 190px; padding: 8px 12px; }
+
         table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
-        th, td { padding: 12px; border-bottom: 1px solid #eeeeee; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid #eeeeee; vertical-align: middle; }
         th { background-color: #f1f2f6; color: #333333; font-weight: 600; font-size: 12px; text-transform: uppercase; }
         .btn-eliminar { background: #e74c3c; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 12px; }
+
+        /* FILA ALINEADA DE VARIANTE + STOCK + ACCIÓN */
+        .fila-item-variante {
+            display: grid;
+            grid-template-columns: 1fr auto auto;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 0;
+            border-bottom: 1px dashed #eeeeee;
+        }
+        .fila-item-variante:last-child { border-bottom: none; }
+        .detalle-item-variante { line-height: 1.35; }
+        .stock-item-variante { font-weight: 600; color: #222222; white-space: nowrap; text-align: right; font-size: 13px; }
+        .btn-editar-precio { background: #f1f2f6; color: #111; border: 1px solid #d0d0d0; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .btn-editar-precio:hover { background: #111; color: #fff; border-color: #111; }
         
         .volver { display: block; width: 200px; margin: 30px auto; text-align: center; background: #111111; color: white; padding: 12px; text-decoration: none; border-radius: 6px; font-weight: 600; transition: background 0.2s; }
         .volver:hover { background: #333333; }
@@ -58,6 +83,13 @@
         .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
         input:checked + .slider { background-color: #111111; }
         input:checked + .slider:before { transform: translateX(22px); }
+
+        /* MODAL EDITAR PRECIO */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); z-index: 999; justify-content: center; align-items: center; padding: 15px; }
+        .modal-box { background: white; width: 380px; max-width: 100%; padding: 24px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); border: 1px solid #e0e0e0; }
+        .modal-acciones { display: flex; gap: 10px; margin-top: 16px; }
+        .btn-modal-cancelar { flex: 1; padding: 10px; background: #fff; color: #111; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        .btn-modal-guardar { flex: 1; padding: 10px; background: #111; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -67,7 +99,7 @@
         <img src="img/logo-seori.png" alt="Seori Logo" class="logo-pequeno">
     </div>
 
-    <!-- NUEVO: PANEL DE CARGA MASIVA -->
+    <!-- PANEL DE CARGA MASIVA -->
     <div class="panel-carga">
         <div>
             <h3 style="margin: 0 0 5px 0; color: #111111;">📥 Carga Masiva (CSV)</h3>
@@ -118,12 +150,20 @@
         </div>
 
         <div class="panel-tabla">
+            <div class="barra-filtro">
+                <h3>Productos registrados</h3>
+                <div class="filtro-control">
+                    <label for="filtro-categoria">Filtrar categoría:</label>
+                    <select id="filtro-categoria" onchange="renderizarProductos()">
+                        <option value="todas">Todas las categorías</option>
+                    </select>
+                </div>
+            </div>
             <table>
                 <thead>
                     <tr>
                         <th>Producto</th>
-                        <th>Variantes y Precios</th>
-                        <th>Stock</th>
+                        <th>Variante, Precio y Cantidad</th>
                         <th style="text-align: center;">Visible</th>
                         <th>Acciones</th>
                     </tr>
@@ -134,13 +174,58 @@
         </div>
     </div>
 
+    <!-- MODAL PARA EDITAR PRECIO DE VARIANTE -->
+    <div id="modal-editar-precio" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="margin: 0 0 8px 0;">💲 Modificar Precio de Venta</h3>
+            <p id="editar-precio-subtitulo" style="margin: 0 0 16px 0; color: #555; font-size: 13px;"></p>
+            <input type="hidden" id="editar-variante-id">
+            <label for="nuevo-precio-input">Nuevo precio ($)</label>
+            <input type="number" id="nuevo-precio-input" min="0" step="any" placeholder="Ej: 15000">
+            <div class="modal-acciones">
+                <button type="button" class="btn-modal-cancelar" onclick="cerrarModalPrecio()">Cancelar</button>
+                <button type="button" class="btn-modal-guardar" id="btn-guardar-precio" onclick="guardarNuevoPrecio()">Guardar Precio</button>
+            </div>
+        </div>
+    </div>
+
     <a href="admin.html" class="volver">⬅ Volver al Panel</a>
 
     <script>
+        const API_BASE = window.location.origin;
+
         if (localStorage.getItem('rol_activo') !== 'admin') window.location.href = 'login.html';
 
-        // --- LÓGICA DE CARGA MASIVA CSV ---
-        // --- LÓGICA DE CARGA MASIVA CSV BLINDADA ---
+        const fmtMoney = (n) => Number(n || 0).toLocaleString('es-CO');
+        let productosCache = [];
+        let categoriasMap = {};
+
+        async function cargarCategorias() {
+            try {
+                const res = await fetch(`${API_BASE}/api/categorias`);
+                if (!res.ok) return;
+                const cats = await res.json();
+                categoriasMap = {};
+                const select = document.getElementById('filtro-categoria');
+                const valorActual = select.value;
+                select.innerHTML = '<option value="todas">Todas las categorías</option>';
+
+                cats.forEach(c => {
+                    categoriasMap[c.id] = c.nombre;
+                    const opt = document.createElement('option');
+                    opt.value = String(c.id);
+                    opt.textContent = `${c.nombre} (ID ${c.id})`;
+                    select.appendChild(opt);
+                });
+
+                if (Array.from(select.options).some(o => o.value === valorActual)) {
+                    select.value = valorActual;
+                }
+            } catch (err) {
+                console.error("Error al cargar categorías:", err);
+            }
+        }
+
         function procesarArchivoCSV(evento) {
             const archivo = evento.target.files[0];
             if (!archivo) return;
@@ -161,7 +246,6 @@
                     return;
                 }
 
-                // Detectamos si está separado por comas o punto y coma
                 const separador = lineas[0].includes(';') ? ';' : ',';
                 const encabezados = lineas[0].split(separador).map(h => h.trim().toLowerCase());
 
@@ -172,12 +256,10 @@
                     let filaJson = {};
                     
                     encabezados.forEach((encabezado, index) => {
-                        // Ignoramos columnas extra vacías generadas por Excel
                         if (!encabezado) return; 
                         
                         let valor = valores[index] ? valores[index].trim() : '';
                         
-                        // LIMPIEZA INTELIGENTE: Quitamos signos $ y puntos de miles
                         if (encabezado === 'precio') {
                             valor = valor.replace(/\$/g, '').replace(/\./g, '').trim();
                         }
@@ -185,7 +267,6 @@
                         filaJson[encabezado] = valor;
                     });
 
-                    // Solo enviamos la fila si realmente tiene un nombre (evita filas en blanco)
                     if (filaJson['nombre_producto']) {
                         productosAEnviar.push(filaJson);
                     }
@@ -195,7 +276,7 @@
                 divEstado.classList.remove("error", "exito");
 
                 try {
-                    const res = await fetch('https://seori-backend.onrender.com/api/productos/masivo', {
+                    const res = await fetch(`${API_BASE}/api/productos/masivo`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(productosAEnviar)
@@ -207,9 +288,8 @@
                     divEstado.classList.add("exito");
                     
                     document.getElementById('input-csv').value = '';
-                    
-                    // Refrescamos la tabla para ver los nuevos productos
-                    cargarProductos();
+                    await cargarCategorias();
+                    await cargarProductos();
 
                 } catch (error) {
                     console.error(error);
@@ -221,56 +301,65 @@
             lector.readAsText(archivo, 'UTF-8');
         }
 
-
-
-        // --- LÓGICA MANUAL EXISTENTE ---
         function agregarFilaVariante() {
             const html = `
                 <div class="fila-variante">
                     <input type="text" placeholder="Nombre (Ej: Personal)" class="var-nombre" style="width: 38%">
                     <input type="number" placeholder="Precio $" class="var-precio" style="width: 32%">
                     <input type="number" placeholder="Stock" class="var-stock" style="width: 20%">
-                    <button onclick="this.parentElement.remove()" style="background: #e74c3c; color: white; border: none; cursor:pointer; border-radius: 4px; padding: 8px;">X</button>
+                    <button type="button" onclick="this.parentElement.remove()" style="background: #e74c3c; color: white; border: none; cursor:pointer; border-radius: 4px; padding: 8px;">X</button>
                 </div>
             `;
             document.getElementById('lista-variantes').insertAdjacentHTML('beforeend', html);
         }
         agregarFilaVariante();
 
-        async function cargarProductos() {
-            const res = await fetch('https://seori-backend.onrender.com/api/productos');
-            const productos = await res.json();
-            
+        function renderizarProductos() {
+            const filtroVal = document.getElementById('filtro-categoria').value;
             const tbody = document.getElementById('tabla-productos');
             tbody.innerHTML = '';
 
-            productos.forEach(p => {
+            const filtrados = filtroVal === 'todas'
+                ? productosCache
+                : productosCache.filter(p => String(p.categoria_id) === filtroVal);
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#777; padding:24px;">No hay productos en esta categoría.</td></tr>`;
+                return;
+            }
+
+            filtrados.forEach(p => {
                 let variantesHtml = '';
-                let stockHtml = '';
                 
                 if (p.producto_variantes && p.producto_variantes.length > 0) {
-                    variantesHtml = p.producto_variantes.map(v => 
-                        `• ${v.nombre_variante}: $${v.precio}`
-                    ).join('<br>');
-
-                    stockHtml = p.producto_variantes.map(v => 
-                        `${v.stock_actual} und.`
-                    ).join('<br>');
+                    variantesHtml = p.producto_variantes.map(v => {
+                        const nombreEsc = (p.nombre_producto || '').replace(/'/g, "\\'");
+                        const varEsc = (v.nombre_variante || '').replace(/'/g, "\\'");
+                        const stockTexto = p.controla_inventario ? `${v.stock_actual} und.` : 'No aplica';
+                        return `
+                            <div class="fila-item-variante">
+                                <span class="detalle-item-variante">• ${v.nombre_variante}: <strong>$${fmtMoney(v.precio)}</strong></span>
+                                <span class="stock-item-variante">${stockTexto}</span>
+                                <button type="button" class="btn-editar-precio" onclick="abrirModalPrecio(${v.id}, '${nombreEsc}', '${varEsc}', ${Number(v.precio) || 0})">✏️ Precio</button>
+                            </div>
+                        `;
+                    }).join('');
                 } else {
-                    variantesHtml = 'Sin variantes';
-                    stockHtml = 'No aplica';
+                    variantesHtml = '<span style="color:#777;">Sin variantes</span>';
                 }
 
                 const checkeado = p.disponible ? "checked" : "";
+                const nombreCat = categoriasMap[p.categoria_id]
+                    ? `${categoriasMap[p.categoria_id]} (${p.categoria_id})`
+                    : (p.categoria_id || 'N/A');
 
                 tbody.innerHTML += `
                     <tr>
                         <td>
                             <strong>${p.nombre_producto}</strong><br>
-                            <small style="color:gray">Cat: ${p.categoria_id || 'N/A'}</small>
+                            <small style="color:gray">Cat: ${nombreCat}</small>
                         </td>
                         <td>${variantesHtml}</td>
-                        <td>${p.controla_inventario ? stockHtml : 'No aplica'}</td>
                         <td style="text-align: center;">
                             <label class="switch">
                                 <input type="checkbox" ${checkeado} onchange="cambiarEstado(${p.id}, this.checked)">
@@ -278,26 +367,86 @@
                             </label>
                         </td>
                         <td>
-                            <button class="btn-eliminar" onclick="eliminarProducto(${p.id})">❌</button>
+                            <button type="button" class="btn-eliminar" onclick="eliminarProducto(${p.id})">❌</button>
                         </td>
                     </tr>
                 `;
             });
         }
 
+        async function cargarProductos() {
+            const res = await fetch(`${API_BASE}/api/productos`);
+            productosCache = await res.json();
+            renderizarProductos();
+        }
+
+        window.abrirModalPrecio = function(varianteId, nombreProducto, nombreVariante, precioActual) {
+            document.getElementById('editar-variante-id').value = varianteId;
+            document.getElementById('editar-precio-subtitulo').innerText = `${nombreProducto} — ${nombreVariante} (Actual: $${fmtMoney(precioActual)})`;
+            const inp = document.getElementById('nuevo-precio-input');
+            inp.value = precioActual;
+            document.getElementById('modal-editar-precio').style.display = 'flex';
+            setTimeout(() => {
+                inp.focus();
+                inp.select();
+            }, 60);
+        };
+
+        window.cerrarModalPrecio = function() {
+            document.getElementById('modal-editar-precio').style.display = 'none';
+        };
+
+        window.guardarNuevoPrecio = async function() {
+            const varianteId = document.getElementById('editar-variante-id').value;
+            const nuevoPrecio = parseFloat(document.getElementById('nuevo-precio-input').value);
+
+            if (isNaN(nuevoPrecio) || nuevoPrecio < 0) {
+                return alert("Ingresa un precio válido (0 o mayor).");
+            }
+
+            const btn = document.getElementById('btn-guardar-precio');
+            btn.disabled = true;
+            btn.innerText = "Guardando...";
+
+            try {
+                const res = await fetch(`${API_BASE}/api/variantes/${varianteId}/precio`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ precio: nuevoPrecio })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "No se pudo actualizar el precio");
+
+                cerrarModalPrecio();
+                await cargarProductos();
+            } catch (error) {
+                alert(error.message || "Error al actualizar el precio.");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Guardar Precio";
+            }
+        };
+
+        document.getElementById('nuevo-precio-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                guardarNuevoPrecio();
+            }
+        });
+
         window.cambiarEstado = async function(idProducto, nuevoEstado) {
             try {
-                const respuesta = await fetch(`https://seori-backend.onrender.com/api/productos/${idProducto}/estado`, {
+                const respuesta = await fetch(`${API_BASE}/api/productos/${idProducto}/estado`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ disponible: nuevoEstado })
                 });
 
                 if (!respuesta.ok) throw new Error("No se pudo actualizar");
-                cargarProductos(); 
+                await cargarProductos(); 
             } catch (error) {
                 alert("Hubo un error al actualizar el estado del producto.");
-                cargarProductos();
+                await cargarProductos();
             }
         }
 
@@ -328,7 +477,7 @@
             const payload = { nombre_producto, categoria_id, imagen, disponible, controla_inventario, variantes };
 
             try {
-                await fetch('https://seori-backend.onrender.com/api/productos', {
+                await fetch(`${API_BASE}/api/productos`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
@@ -339,7 +488,8 @@
                 document.getElementById('imagen').value = '';
                 document.getElementById('lista-variantes').innerHTML = '';
                 agregarFilaVariante();
-                cargarProductos();
+                await cargarCategorias();
+                await cargarProductos();
             } catch (error) {
                 alert("Error al guardar");
             }
@@ -347,12 +497,15 @@
 
         async function eliminarProducto(id) {
             if(confirm("¿Eliminar este producto y todas sus variantes?")) {
-                await fetch(`https://seori-backend.onrender.com/api/productos/${id}`, { method: 'DELETE' });
-                cargarProductos();
+                await fetch(`${API_BASE}/api/productos/${id}`, { method: 'DELETE' });
+                await cargarProductos();
             }
         }
 
-        cargarProductos();
+        (async () => {
+            await cargarCategorias();
+            await cargarProductos();
+        })();
     </script>
 </body>
 </html>
