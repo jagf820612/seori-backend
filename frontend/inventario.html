@@ -146,7 +146,7 @@
                 </div>
             </div>
             
-            <button class="btn-guardar" onclick="guardarProducto()">Guardar Todo</button>
+            <button class="btn-guardar" id="btn-guardar-producto" onclick="guardarProducto()">Guardar Todo</button>
         </div>
 
         <div class="panel-tabla">
@@ -199,6 +199,16 @@
         const fmtMoney = (n) => Number(n || 0).toLocaleString('es-CO');
         let productosCache = [];
         let categoriasMap = {};
+        let variantesMetaMap = {};
+
+        async function leerRespuestaSegura(res) {
+            const raw = await res.text();
+            try {
+                return raw ? JSON.parse(raw) : {};
+            } catch {
+                return { error: raw || `Error HTTP ${res.status}` };
+            }
+        }
 
         async function cargarCategorias() {
             try {
@@ -282,7 +292,8 @@
                         body: JSON.stringify(productosAEnviar)
                     });
 
-                    if (!res.ok) throw new Error("Fallo en el servidor al guardar");
+                    const data = await leerRespuestaSegura(res);
+                    if (!res.ok) throw new Error(data.error || "Fallo en el servidor al guardar");
 
                     divEstado.innerText = `✅ ¡${productosAEnviar.length} productos cargados!`;
                     divEstado.classList.add("exito");
@@ -293,7 +304,7 @@
 
                 } catch (error) {
                     console.error(error);
-                    divEstado.innerText = "❌ Error al guardar. Revisa la consola.";
+                    divEstado.innerText = `❌ ${error.message || "Error al guardar."}`;
                     divEstado.classList.add("error");
                 }
             };
@@ -318,6 +329,7 @@
             const filtroVal = document.getElementById('filtro-categoria').value;
             const tbody = document.getElementById('tabla-productos');
             tbody.innerHTML = '';
+            variantesMetaMap = {};
 
             const filtrados = filtroVal === 'todas'
                 ? productosCache
@@ -333,14 +345,17 @@
                 
                 if (p.producto_variantes && p.producto_variantes.length > 0) {
                     variantesHtml = p.producto_variantes.map(v => {
-                        const nombreEsc = (p.nombre_producto || '').replace(/'/g, "\\'");
-                        const varEsc = (v.nombre_variante || '').replace(/'/g, "\\'");
+                        variantesMetaMap[v.id] = {
+                            productoNombre: p.nombre_producto || 'Producto',
+                            varianteNombre: v.nombre_variante || 'Variante',
+                            precio: Number(v.precio) || 0
+                        };
                         const stockTexto = p.controla_inventario ? `${v.stock_actual} und.` : 'No aplica';
                         return `
                             <div class="fila-item-variante">
                                 <span class="detalle-item-variante">• ${v.nombre_variante}: <strong>$${fmtMoney(v.precio)}</strong></span>
                                 <span class="stock-item-variante">${stockTexto}</span>
-                                <button type="button" class="btn-editar-precio" onclick="abrirModalPrecio(${v.id}, '${nombreEsc}', '${varEsc}', ${Number(v.precio) || 0})">✏️ Precio</button>
+                                <button type="button" class="btn-editar-precio" onclick="abrirModalPrecio(${v.id})">✏️ Precio</button>
                             </div>
                         `;
                     }).join('');
@@ -375,16 +390,26 @@
         }
 
         async function cargarProductos() {
-            const res = await fetch(`${API_BASE}/api/productos`);
-            productosCache = await res.json();
-            renderizarProductos();
+            const tbody = document.getElementById('tabla-productos');
+            try {
+                const res = await fetch(`${API_BASE}/api/productos`);
+                const data = await leerRespuestaSegura(res);
+                if (!res.ok) throw new Error(data.error || "No se pudieron cargar los productos");
+                productosCache = Array.isArray(data) ? data : [];
+                renderizarProductos();
+            } catch (error) {
+                console.error("Error cargando productos:", error);
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#e74c3c; padding:24px;">⚠️ ${error.message}</td></tr>`;
+            }
         }
 
-        window.abrirModalPrecio = function(varianteId, nombreProducto, nombreVariante, precioActual) {
+        window.abrirModalPrecio = function(varianteId) {
+            const meta = variantesMetaMap[varianteId];
+            if (!meta) return;
             document.getElementById('editar-variante-id').value = varianteId;
-            document.getElementById('editar-precio-subtitulo').innerText = `${nombreProducto} — ${nombreVariante} (Actual: $${fmtMoney(precioActual)})`;
+            document.getElementById('editar-precio-subtitulo').innerText = `${meta.productoNombre} — ${meta.varianteNombre} (Actual: $${fmtMoney(meta.precio)})`;
             const inp = document.getElementById('nuevo-precio-input');
-            inp.value = precioActual;
+            inp.value = meta.precio;
             document.getElementById('modal-editar-precio').style.display = 'flex';
             setTimeout(() => {
                 inp.focus();
@@ -400,7 +425,7 @@
             const varianteId = document.getElementById('editar-variante-id').value;
             const nuevoPrecio = parseFloat(document.getElementById('nuevo-precio-input').value);
 
-            if (isNaN(nuevoPrecio) || nuevoPrecio < 0) {
+            if (!Number.isFinite(nuevoPrecio) || nuevoPrecio < 0) {
                 return alert("Ingresa un precio válido (0 o mayor).");
             }
 
@@ -414,7 +439,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ precio: nuevoPrecio })
                 });
-                const data = await res.json();
+                const data = await leerRespuestaSegura(res);
                 if (!res.ok) throw new Error(data.error || "No se pudo actualizar el precio");
 
                 cerrarModalPrecio();
@@ -436,35 +461,35 @@
 
         window.cambiarEstado = async function(idProducto, nuevoEstado) {
             try {
-                const respuesta = await fetch(`${API_BASE}/api/productos/${idProducto}/estado`, {
+                const res = await fetch(`${API_BASE}/api/productos/${idProducto}/estado`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ disponible: nuevoEstado })
                 });
-
-                if (!respuesta.ok) throw new Error("No se pudo actualizar");
+                const data = await leerRespuestaSegura(res);
+                if (!res.ok) throw new Error(data.error || "No se pudo actualizar");
                 await cargarProductos(); 
             } catch (error) {
-                alert("Hubo un error al actualizar el estado del producto.");
+                alert(error.message || "Hubo un error al actualizar el estado del producto.");
                 await cargarProductos();
             }
         }
 
         async function guardarProducto() {
-            const nombre_producto = document.getElementById('nombre_producto').value;
+            const nombre_producto = document.getElementById('nombre_producto').value.trim();
             const cat_val = document.getElementById('categoria_id').value;
-            const categoria_id = cat_val === "" ? null : parseInt(cat_val);
-            const imagen = document.getElementById('imagen').value;
+            const categoria_id = cat_val === "" ? null : parseInt(cat_val, 10);
+            const imagen = document.getElementById('imagen').value.trim();
             const disponible = document.getElementById('disponible').checked;
             const controla_inventario = document.getElementById('controla_inventario').checked;
 
             let variantes = [];
             document.querySelectorAll('.fila-variante').forEach(fila => {
-                const nom = fila.querySelector('.var-nombre').value;
+                const nom = fila.querySelector('.var-nombre').value.trim();
                 const prec = fila.querySelector('.var-precio').value;
                 const stk = fila.querySelector('.var-stock').value;
                 
-                if(nom && prec) { 
+                if (nom && prec !== '') {
                     variantes.push({ nombre_variante: nom, precio: prec, stock_actual: stk || 0 });
                 }
             });
@@ -474,14 +499,20 @@
                 return;
             }
 
+            const btn = document.getElementById('btn-guardar-producto');
+            btn.disabled = true;
+            btn.innerText = "Guardando...";
+
             const payload = { nombre_producto, categoria_id, imagen, disponible, controla_inventario, variantes };
 
             try {
-                await fetch(`${API_BASE}/api/productos`, {
+                const res = await fetch(`${API_BASE}/api/productos`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
+                const data = await leerRespuestaSegura(res);
+                if (!res.ok) throw new Error(data.error || "Error al guardar");
                 
                 document.getElementById('nombre_producto').value = '';
                 document.getElementById('categoria_id').value = '';
@@ -491,14 +522,22 @@
                 await cargarCategorias();
                 await cargarProductos();
             } catch (error) {
-                alert("Error al guardar");
+                alert(error.message || "Error al guardar");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Guardar Todo";
             }
         }
 
         async function eliminarProducto(id) {
-            if(confirm("¿Eliminar este producto y todas sus variantes?")) {
-                await fetch(`${API_BASE}/api/productos/${id}`, { method: 'DELETE' });
+            if (!confirm("¿Eliminar este producto y todas sus variantes?")) return;
+            try {
+                const res = await fetch(`${API_BASE}/api/productos/${id}`, { method: 'DELETE' });
+                const data = await leerRespuestaSegura(res);
+                if (!res.ok) throw new Error(data.error || "No se pudo eliminar el producto");
                 await cargarProductos();
+            } catch (error) {
+                alert(error.message || "Error al eliminar el producto.");
             }
         }
 
