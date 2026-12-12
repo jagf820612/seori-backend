@@ -269,7 +269,16 @@ app.get('/api/pedidos/historial-caja-hoy', async (req, res) => {
     try {
         const { data: pedidos, error } = await supabase
             .from('pedidos')
-            .select(`id, estado, fecha_hora, total, metodo_pago, observaciones, detalle_pedidos ( cantidad, subtotal, notas_especiales, producto_variantes ( nombre_variante, productos ( nombre_producto ) ) )`)
+            .select(`
+                id, estado, fecha_hora, total, metodo_pago, observaciones,
+                detalle_pedidos (
+                    id, producto_variante_id, cantidad, subtotal, notas_especiales,
+                    producto_variantes (
+                        id, nombre_variante, precio,
+                        productos ( id, nombre_producto, categoria_id, controla_inventario )
+                    )
+                )
+            `)
             .gte('fecha_hora', inicioDiaColombiaISO())
             .order('fecha_hora', { ascending: false });
         if (error) throw error;
@@ -281,15 +290,260 @@ app.get('/api/pedidos/historial-caja-hoy', async (req, res) => {
             total: pedido.total,
             metodo_pago: pedido.metodo_pago,
             observaciones: pedido.observaciones,
-            detalles: pedido.detalle_pedidos.map(d => ({
+            detalles: (pedido.detalle_pedidos || []).map(d => ({
+                detalle_id: d.id,
+                variante_id: d.producto_variante_id,
                 cantidad: d.cantidad,
                 subtotal: d.subtotal,
+                precio_unitario: Number(d.cantidad) > 0 ? Math.round((Number(d.subtotal) || 0) / Number(d.cantidad)) : (Number(d.producto_variantes?.precio) || 0),
                 nombre: d.producto_variantes?.productos?.nombre_producto,
                 variante: d.producto_variantes?.nombre_variante,
+                categoria_id: d.producto_variantes?.productos?.categoria_id ?? null,
+                controla_inventario: !!d.producto_variantes?.productos?.controla_inventario,
                 notas: d.notas_especiales
             }))
         })));
     } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.put('/api/pedidos/:id', async (req, res) => {
+    try {
+        const pedidoId = parseInt(req.params.id, 10);
+        const { metodo_pago, observaciones, detalles } = req.body;
+
+        if (!pedidoId) return res.status(400).json({ error: 'ID de pedido inválido' });
+        if (!metodo_pago || !String(metodo_pago).trim()) {
+            return res.status(400).json({ error: 'Debes indicar un método de pago válido' });
+        }
+        if (!Array.isArray(detalles) || detalles.length === 0) {
+            return res.status(400).json({ error: 'El pedido debe tener al menos un producto' });
+        }
+
+        const { data: pedidoExistente, error: errPedido } = await supabase
+            .from('pedidos')
+            .select('id, estado')
+            .eq('id', pedidoId)
+            .maybeSingle();
+        if (errPedido) throw errPedido;
+        if (!pedidoExistente) return res.status(404).json({ error: 'Pedido no encontrado' });
+
+        const { data: detallesAnteriores, error: errAnt } = await supabase
+            .from('detalle_pedidos')
+            .select('producto_variante_id, cantidad')
+            .eq('pedido_id', pedidoId);
+        if (errAnt) throw errAnt;
+
+        const anteriorPorVariante = new Map();
+        for (const d of (detallesAnteriores || [])) {
+            if (d.producto_variante_id) {
+                const varId = parseInt(d.producto_variante_id, 10);
+                anteriorPorVariante.set(varId, (anteriorPorVariante.get(varId) || 0) + (parseInt(d.cantidad, 10) || 0));
+            }
+        }
+
+        const nuevoPorVariante = new Map();
+        const lineasNormalizadas = [];
+        let nuevoTotal = 0;
+
+        for (const item of detalles) {
+            const varId = item.variante_id ? parseInt(item.variante_id, 10) : null;
+            const cant = parseInt(item.cantidad, 10) || 0;
+            const sub = parseFloat(item.subtotal);
+            if (cant <= 0) {
+                return res.status(400).json({ error: 'La cantidad de cada producto debe ser mayor a 0' });
+            }
+
+            let subtotalFinal = Number.isFinite(sub) && sub >= 0 ? sub : 0;
+            if (varId && (!Number.isFinite(sub) || sub === 0)) {
+                const { data: varPrecio } = await supabase
+                    .from('producto_variantes')
+                    .select('precio')
+                    .eq('id', varId)
+                    .maybeSingle();
+                if (varPrecio) {
+                    subtotalFinal = (parseFloat(varPrecio.precio) || 0) * cant;
+                }
+            }
+
+            nuevoTotal += subtotalFinal;
+            if (varId) {
+                nuevoPorVariante.set(varId, (nuevoPorVariante.get(varId) || 0) + cant);
+            }
+
+            lineasNormalizadas.push({
+                pedido_id: pedidoId,
+                producto_variante_id: varId,
+                cantidad: cant,
+                subtotal: subtotalFinal,
+                notas_especiales: item.notas || ''
+            });
+        }
+
+        const todasVariantes = new Set([...anteriorPorVariante.keys(), ...nuevoPorVariante.keys()]);
+        const infoVariantesMap = new Map();
+
+        for (const varId of todasVariantes) {
+            const { data: varInfo, error: errVar } = await supabase
+                .from('producto_variantes')
+                .select(`id, nombre_variante, stock_actual, productos ( id, nombre_producto, categoria_id, controla_inventario )`)
+                .eq('id', varId)
+                .maybeSingle();
+            if (errVar) throw errVar;
+            if (!varInfo) return res.status(400).json({ error: `Variante #${varId} no encontrada` });
+            infoVariantesMap.set(varId, varInfo);
+
+            const cantAnterior = anteriorPorVariante.get(varId) || 0;
+            const cantNueva = nuevoPorVariante.get(varId) || 0;
+            const deltaVenta = cantNueva - cantAnterior;
+
+            if (deltaVenta > 0 && varInfo.productos?.controla_inventario) {
+                const stockActual = parseInt(varInfo.stock_actual, 10) || 0;
+                if (stockActual < deltaVenta) {
+                    return res.status(409).json({
+                        error: `Stock insuficiente para "${varInfo.productos.nombre_producto} (${varInfo.nombre_variante})". Disponible: ${stockActual}, adicional solicitado: ${deltaVenta}.`
+                    });
+                }
+            }
+        }
+
+        const { data: pedidoActualizado, error: errUpd } = await supabase
+            .from('pedidos')
+            .update({
+                total: nuevoTotal,
+                metodo_pago: String(metodo_pago).trim(),
+                observaciones: observaciones || ''
+            })
+            .eq('id', pedidoId)
+            .select()
+            .single();
+        if (errUpd) throw errUpd;
+
+        const { error: errDelDet } = await supabase
+            .from('detalle_pedidos')
+            .delete()
+            .eq('pedido_id', pedidoId);
+        if (errDelDet) throw errDelDet;
+
+        const { error: errInsDet } = await supabase
+            .from('detalle_pedidos')
+            .insert(lineasNormalizadas);
+        if (errInsDet) throw errInsDet;
+
+        const ahoraIso = new Date().toISOString();
+        for (const varId of todasVariantes) {
+            const varInfo = infoVariantesMap.get(varId);
+            if (!varInfo?.productos?.controla_inventario) continue;
+
+            const cantAnterior = anteriorPorVariante.get(varId) || 0;
+            const cantNueva = nuevoPorVariante.get(varId) || 0;
+            const deltaVenta = cantNueva - cantAnterior;
+
+            if (deltaVenta !== 0) {
+                const stockActual = parseInt(varInfo.stock_actual, 10) || 0;
+                const nuevoStock = stockActual - deltaVenta;
+                await supabase
+                    .from('producto_variantes')
+                    .update({ stock_actual: nuevoStock })
+                    .eq('id', varId);
+
+                await supabase
+                    .from('kardex_inventario')
+                    .insert([{
+                        variante_id: varId,
+                        tipo_movimiento: deltaVenta > 0 ? 'Salida' : 'Entrada',
+                        cantidad: Math.abs(deltaVenta),
+                        fecha_hora: ahoraIso,
+                        motivo: `Edición de venta (Pedido #${pedidoId}): ${cantAnterior} -> ${cantNueva} uds`
+                    }]);
+            }
+        }
+
+        res.json({ mensaje: '¡Pedido actualizado e inventario ajustado!', pedido: pedidoActualizado });
+    } catch (error) {
+        console.error("Error al editar pedido:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.delete('/api/pedidos/:id', async (req, res) => {
+    try {
+        const pedidoId = parseInt(req.params.id, 10);
+        if (!pedidoId) return res.status(400).json({ error: 'ID de pedido inválido' });
+
+        const { data: pedidoExistente, error: errPedido } = await supabase
+            .from('pedidos')
+            .select('id')
+            .eq('id', pedidoId)
+            .maybeSingle();
+        if (errPedido) throw errPedido;
+        if (!pedidoExistente) return res.status(404).json({ error: 'Pedido no encontrado' });
+
+        const { data: detalles, error: errDet } = await supabase
+            .from('detalle_pedidos')
+            .select(`
+                producto_variante_id, cantidad,
+                producto_variantes (
+                    id, stock_actual,
+                    productos ( id, nombre_producto, categoria_id, controla_inventario )
+                )
+            `)
+            .eq('pedido_id', pedidoId);
+        if (errDet) throw errDet;
+
+        const devolverPorVariante = new Map();
+        for (const d of (detalles || [])) {
+            const varId = d.producto_variante_id ? parseInt(d.producto_variante_id, 10) : null;
+            const cant = parseInt(d.cantidad, 10) || 0;
+            if (varId && cant > 0 && d.producto_variantes?.productos?.controla_inventario) {
+                devolverPorVariante.set(varId, (devolverPorVariante.get(varId) || 0) + cant);
+            }
+        }
+
+        const ahoraIso = new Date().toISOString();
+        for (const [varId, cantDevolver] of devolverPorVariante.entries()) {
+            const { data: varActual, error: errVar } = await supabase
+                .from('producto_variantes')
+                .select('stock_actual')
+                .eq('id', varId)
+                .single();
+            if (errVar) throw errVar;
+
+            const nuevoStock = (parseInt(varActual.stock_actual, 10) || 0) + cantDevolver;
+            const { error: errUpdStock } = await supabase
+                .from('producto_variantes')
+                .update({ stock_actual: nuevoStock })
+                .eq('id', varId);
+            if (errUpdStock) throw errUpdStock;
+
+            const { error: errKardex } = await supabase
+                .from('kardex_inventario')
+                .insert([{
+                    variante_id: varId,
+                    tipo_movimiento: 'Entrada',
+                    cantidad: cantDevolver,
+                    fecha_hora: ahoraIso,
+                    motivo: `Eliminación/anulación de venta (Pedido #${pedidoId})`
+                }]);
+            if (errKardex) throw errKardex;
+        }
+
+        const { error: errDelDet } = await supabase
+            .from('detalle_pedidos')
+            .delete()
+            .eq('pedido_id', pedidoId);
+        if (errDelDet) throw errDelDet;
+
+        const { error: errDelPed } = await supabase
+            .from('pedidos')
+            .delete()
+            .eq('id', pedidoId);
+        if (errDelPed) throw errDelPed;
+
+        res.json({ mensaje: `Pedido #${pedidoId} eliminado e inventario actualizado.` });
+    } catch (error) {
+        console.error("Error al eliminar pedido:", error);
         res.status(500).json({ error: error.message });
     }
 });
