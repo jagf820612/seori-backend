@@ -102,6 +102,7 @@
         /* MODALES GENERALES */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
         .modal-apertura-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 200; justify-content: center; align-items: center; }
+        #modal-editar-pedido { z-index: 150; }
         
         .modal-box { background: white; width: 500px; max-width: 90%; border-radius: 8px; padding: 25px; box-shadow: 0 6px 20px rgba(0,0,0,0.1); max-height: 90vh; overflow-y: auto; border: 1px solid #e0e0e0; }
         .modal-box h3 { margin-top: 0; color: #111111; border-bottom: 1px solid #eeeeee; padding-bottom: 10px; font-size: 18px; }
@@ -115,15 +116,27 @@
         .btn-modal-add { background: #111111; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
         .btn-modal-cancel { background: #7f8c8d; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
 
-        /* HISTORIAL: BUSCADOR, NOTAS E IMPRIMIR FACTURA */
+        /* HISTORIAL: BUSCADOR, NOTAS, ACCIONES E IMPRIMIR FACTURA */
         .barra-busqueda-historial { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
         .input-buscar-pedido { flex: 1; padding: 9px 12px; border: 1px solid #dcdde1; border-radius: 6px; font-size: 13px; outline: none; }
         .input-buscar-pedido:focus { border-color: #111111; }
         .btn-limpiar-busqueda { background: #f1f2f6; color: #333; border: 1px solid #dcdde1; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px; }
         .btn-imprimir-factura { background: #111111; color: #ffffff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; }
         .btn-imprimir-factura:hover { background: #333333; }
+        .btn-editar-pedido { background: #f39c12; color: #ffffff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-editar-pedido:hover { background: #d68910; }
+        .btn-eliminar-pedido { background: #e74c3c; color: #ffffff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-eliminar-pedido:hover { background: #c0392b; }
         .caja-observaciones-pedido { background: #fff8e1; border-left: 3px solid #f39c12; padding: 7px 10px; border-radius: 4px; font-size: 12px; color: #5d4037; margin-bottom: 10px; }
         .nota-item-historial { display: block; color: #0f5132; background: #d1e7dd; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-top: 3px; }
+        .badge-inv-item { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #e8f5e9; color: #1e6b34; margin-left: 6px; }
+
+        /* MODAL EDITAR PEDIDO */
+        .fila-editar-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #e0e0e0; }
+        .fila-editar-item:last-child { border-bottom: none; }
+        .barra-agregar-edicion { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .barra-agregar-edicion select { flex: 1; min-width: 200px; padding: 8px; border-radius: 6px; border: 1px solid #dcdde1; font-size: 13px; }
+        .btn-agregar-edicion { background: #27ae60; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -313,7 +326,7 @@
 
     <!-- MODAL HISTORIAL DE CAJA -->
     <div class="modal-overlay" id="modal-historial">
-        <div class="modal-box" style="width: 640px; display: flex; flex-direction: column;">
+        <div class="modal-box" style="width: 680px; display: flex; flex-direction: column;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 12px;">
                 <h2 style="margin: 0; font-size: 20px; color: #111111;">🕒 Historial de Ventas (Hoy)</h2>
                 <button type="button" onclick="cerrarModalHistorial()" style="background: #e74c3c; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold;">Cerrar</button>
@@ -323,6 +336,53 @@
                 <button type="button" class="btn-limpiar-busqueda" onclick="limpiarFiltroHistorial()">Limpiar</button>
             </div>
             <div id="contenido-historial" style="overflow-y: auto; flex-grow: 1;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL EDITAR PEDIDO -->
+    <div class="modal-overlay" id="modal-editar-pedido">
+        <div class="modal-box" style="width: 580px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 14px;">
+                <h3 id="titulo-editar-pedido" style="margin: 0; border: none; padding: 0;">✏️ Editar Pedido</h3>
+                <button type="button" onclick="cerrarModalEditarPedido()" style="background: #eee; color: #111; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-weight: bold;">✕</button>
+            </div>
+
+            <input type="hidden" id="editar-pedido-id">
+
+            <div class="modal-section">
+                <h4>Productos del Pedido</h4>
+                <div id="lista-items-editar-pedido"></div>
+                <div class="barra-agregar-edicion">
+                    <select id="select-producto-edicion"></select>
+                    <button type="button" class="btn-agregar-edicion" onclick="agregarItemEdicionPedido()">+ Agregar</button>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                <div>
+                    <label for="editar-metodo-pago">Método de Pago</label>
+                    <select id="editar-metodo-pago" class="input-form">
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="QR">QR Bold</option>
+                        <option value="Transferencia">Transferencia</option>
+                        <option value="Mixto">Mixto</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Total Actualizado</label>
+                    <div id="editar-total-pedido" style="padding: 8px 10px; background: #f1f2f6; border-radius: 6px; font-weight: bold; font-size: 16px;">$0</div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <label for="editar-observaciones-pedido">Observaciones</label>
+                <textarea id="editar-observaciones-pedido" rows="2" class="input-form" placeholder="Observaciones del pedido..."></textarea>
+            </div>
+
+            <div class="modal-footer" style="margin-top: 10px; padding-top: 12px;">
+                <button type="button" class="btn-modal-cancel" onclick="cerrarModalEditarPedido()">Cancelar</button>
+                <button type="button" class="btn-modal-add" id="btn-guardar-edicion-pedido" onclick="guardarEdicionPedido()">Guardar Cambios</button>
+            </div>
         </div>
     </div>
     
@@ -449,6 +509,7 @@
         let turnoActualId = null;
         let granTotalVenta = 0; 
         let historialVentasHoy = [];
+        let itemsEdicionPedido = [];
 
         async function iniciarSistema() {
             try {
@@ -560,11 +621,12 @@
                 if (v) {
                     return {
                         controla_inventario: !!prod.controla_inventario,
-                        stock_actual: parseInt(v.stock_actual, 10) || 0
+                        stock_actual: parseInt(v.stock_actual, 10) || 0,
+                        categoria_id: prod.categoria_id
                     };
                 }
             }
-            return { controla_inventario: false, stock_actual: Infinity };
+            return { controla_inventario: false, stock_actual: Infinity, categoria_id: null };
         }
 
         window.filtrarCategoria = function(categoriaId, boton) {
@@ -980,7 +1042,7 @@
             }
         };       
 
-        // --- HISTORIAL DE CAJA: CONSULTA CON NOTAS E IMPRESIÓN DE FACTURA ---
+        // --- HISTORIAL DE CAJA: CONSULTA, EDICIÓN, ELIMINACIÓN E IMPRESIÓN DE FACTURA ---
         window.abrirModalHistorial = function() {
             document.getElementById('modal-historial').style.display = 'flex';
             const inp = document.getElementById('buscar-pedido-historial');
@@ -1032,14 +1094,18 @@
                 let detallesHtml = '';
                 (p.detalles || []).forEach(d => {
                     const notaHtml = d.notas ? `<span class="nota-item-historial">✏️ Nota: ${d.notas}</span>` : '';
+                    const invBadge = (d.categoria_id === 6 || d.categoria_id === 7 || d.controla_inventario)
+                        ? `<span class="badge-inv-item">Stock</span>`
+                        : '';
                     detallesHtml += `
                         <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 14px; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dashed #ececec;">
                             <span>
                                 <strong>${d.cantidad}x</strong> ${d.nombre}
                                 ${d.variante ? `<small style="color: #7f8c8d;">(${d.variante})</small>` : ''}
+                                ${invBadge}
                                 ${notaHtml}
                             </span>
-                            <strong>$${d.subtotal}</strong>
+                            <strong>$${Number(d.subtotal || 0).toLocaleString('es-CO')}</strong>
                         </div>
                     `;
                 });
@@ -1048,16 +1114,18 @@
                     <div style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px; flex-wrap: wrap;">
                             <strong style="font-size: 16px;">Pedido #${p.pedido_id} <span style="color: #7f8c8d; font-weight: normal; font-size: 14px;">(${p.hora})</span></strong>
-                            <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                 <span style="background: ${colorEstado}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${p.estado}</span>
-                                <button type="button" class="btn-imprimir-factura" onclick="imprimirFacturaPedido(${p.pedido_id})">🖨️ Imprimir Factura</button>
+                                <button type="button" class="btn-editar-pedido" onclick="abrirModalEditarPedido(${p.pedido_id})">✏️ Editar</button>
+                                <button type="button" class="btn-eliminar-pedido" onclick="eliminarPedidoHistorial(${p.pedido_id})">🗑️ Eliminar</button>
+                                <button type="button" class="btn-imprimir-factura" onclick="imprimirFacturaPedido(${p.pedido_id})">🖨️ Factura</button>
                             </div>
                         </div>
                         ${obsHtml}
                         <div style="margin-bottom: 10px;">${detallesHtml}</div>
                         <div style="display: flex; justify-content: space-between; border-top: 1px dashed #ccc; padding-top: 10px; font-size: 15px;">
                             <span style="color: #7f8c8d;">Pago: ${p.metodo_pago}</span>
-                            <strong style="font-size: 16px;">Total: $${p.total}</strong>
+                            <strong style="font-size: 16px;">Total: $${Number(p.total || 0).toLocaleString('es-CO')}</strong>
                         </div>
                     </div>
                 `;
@@ -1076,6 +1144,225 @@
                 contenedor.innerHTML = '<p style="text-align: center; color: red;">Error al cargar el historial.</p>';
             }
         }
+
+        function poblarSelectProductosEdicion() {
+            const sel = document.getElementById('select-producto-edicion');
+            if (!sel) return;
+            sel.innerHTML = '';
+
+            const opciones = [];
+            todosLosProductos.forEach(prod => {
+                if (!prod.disponible || !Array.isArray(prod.producto_variantes)) return;
+                prod.producto_variantes.forEach(v => {
+                    const catTag = prod.categoria_id === 6 ? ' [K-Merch]' : (prod.categoria_id === 7 ? ' [Conveniencia]' : '');
+                    const stockTag = prod.controla_inventario ? ` — Stock: ${v.stock_actual}` : '';
+                    opciones.push({
+                        variante_id: v.id,
+                        nombre: prod.nombre_producto,
+                        variante: v.nombre_variante,
+                        precio: Number(v.precio) || 0,
+                        categoria_id: prod.categoria_id,
+                        controla_inventario: !!prod.controla_inventario,
+                        etiqueta: `${prod.nombre_producto} (${v.nombre_variante})${catTag} — $${Number(v.precio || 0).toLocaleString('es-CO')}${stockTag}`
+                    });
+                });
+            });
+
+            opciones.sort((a, b) => a.etiqueta.localeCompare(b.etiqueta));
+            opciones.forEach(op => {
+                const opt = document.createElement('option');
+                opt.value = op.variante_id;
+                opt.textContent = op.etiqueta;
+                opt.dataset.nombre = op.nombre;
+                opt.dataset.variante = op.variante;
+                opt.dataset.precio = op.precio;
+                opt.dataset.categoriaId = op.categoria_id ?? '';
+                opt.dataset.controlaInventario = op.controla_inventario ? '1' : '0';
+                sel.appendChild(opt);
+            });
+        }
+
+        window.abrirModalEditarPedido = async function(pedidoId) {
+            if (!Array.isArray(todosLosProductos) || todosLosProductos.length === 0) {
+                await cargarInventario();
+            }
+            const pedido = historialVentasHoy.find(p => Number(p.pedido_id) === Number(pedidoId));
+            if (!pedido) return alert("⚠️ No se encontró el pedido para editar.");
+
+            document.getElementById('editar-pedido-id').value = pedido.pedido_id;
+            document.getElementById('titulo-editar-pedido').innerText = `✏️ Editar Pedido #${pedido.pedido_id}`;
+            document.getElementById('editar-metodo-pago').value = pedido.metodo_pago || 'Efectivo';
+            document.getElementById('editar-observaciones-pedido').value = pedido.observaciones || '';
+
+            itemsEdicionPedido = (pedido.detalles || []).map(d => {
+                const cant = Number(d.cantidad) || 1;
+                const sub = Number(d.subtotal) || 0;
+                const unit = cant > 0 ? Math.round(sub / cant) : sub;
+                return {
+                    variante_id: d.variante_id,
+                    nombre: d.nombre || 'Producto',
+                    variante: d.variante || '',
+                    precio_unitario: unit,
+                    cantidad: cant,
+                    notas: d.notas || '',
+                    categoria_id: d.categoria_id ?? null,
+                    controla_inventario: !!d.controla_inventario
+                };
+            });
+
+            poblarSelectProductosEdicion();
+            renderizarItemsEdicionPedido();
+            document.getElementById('modal-editar-pedido').style.display = 'flex';
+        };
+
+        window.cerrarModalEditarPedido = function() {
+            document.getElementById('modal-editar-pedido').style.display = 'none';
+            itemsEdicionPedido = [];
+        };
+
+        function renderizarItemsEdicionPedido() {
+            const cont = document.getElementById('lista-items-editar-pedido');
+            if (!cont) return;
+
+            if (itemsEdicionPedido.length === 0) {
+                cont.innerHTML = '<p style="color:#888; font-size:13px; margin:6px 0;">Sin productos en el pedido.</p>';
+                document.getElementById('editar-total-pedido').innerText = '$0';
+                return;
+            }
+
+            let total = 0;
+            cont.innerHTML = '';
+            itemsEdicionPedido.forEach((item, idx) => {
+                const sub = (Number(item.precio_unitario) || 0) * (Number(item.cantidad) || 0);
+                total += sub;
+                const invTag = (item.categoria_id === 6 || item.categoria_id === 7 || item.controla_inventario)
+                    ? `<span class="badge-inv-item">Stock</span>`
+                    : '';
+
+                cont.innerHTML += `
+                    <div class="fila-editar-item">
+                        <div>
+                            <strong>${item.nombre}</strong>
+                            ${item.variante ? `<small style="color:#666;">(${item.variante})</small>` : ''}
+                            ${invTag}
+                            <small style="display:block; color:#666;">$${Number(item.precio_unitario || 0).toLocaleString('es-CO')} c/u${item.notas ? ' • ' + item.notas : ''}</small>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" class="btn-cant" onclick="cambiarCantidadEdicion(${idx}, -1)">-</button>
+                            <span style="font-weight:bold; min-width:20px; text-align:center;">${item.cantidad}</span>
+                            <button type="button" class="btn-cant" onclick="cambiarCantidadEdicion(${idx}, 1)">+</button>
+                            <span style="font-weight:bold; min-width:65px; text-align:right;">$${sub.toLocaleString('es-CO')}</span>
+                            <button type="button" onclick="quitarItemEdicion(${idx})" style="background:#e74c3c; color:#fff; border:none; border-radius:4px; padding:4px 8px; cursor:pointer; font-size:11px; font-weight:bold;">✕</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('editar-total-pedido').innerText = `$${total.toLocaleString('es-CO')}`;
+        }
+
+        window.cambiarCantidadEdicion = function(idx, delta) {
+            const item = itemsEdicionPedido[idx];
+            if (!item) return;
+            const nuevaCant = (Number(item.cantidad) || 0) + delta;
+            if (nuevaCant <= 0) {
+                itemsEdicionPedido.splice(idx, 1);
+            } else {
+                item.cantidad = nuevaCant;
+            }
+            renderizarItemsEdicionPedido();
+        };
+
+        window.quitarItemEdicion = function(idx) {
+            itemsEdicionPedido.splice(idx, 1);
+            renderizarItemsEdicionPedido();
+        };
+
+        window.agregarItemEdicionPedido = function() {
+            const sel = document.getElementById('select-producto-edicion');
+            if (!sel || !sel.value) return;
+            const opt = sel.options[sel.selectedIndex];
+            const varId = parseInt(sel.value, 10);
+            const precioUnit = parseFloat(opt.dataset.precio) || 0;
+
+            const existente = itemsEdicionPedido.find(i => Number(i.variante_id) === varId && !(i.notas || ''));
+            if (existente) {
+                existente.cantidad += 1;
+            } else {
+                itemsEdicionPedido.push({
+                    variante_id: varId,
+                    nombre: opt.dataset.nombre || 'Producto',
+                    variante: opt.dataset.variante || '',
+                    precio_unitario: precioUnit,
+                    cantidad: 1,
+                    notas: '',
+                    categoria_id: opt.dataset.categoriaId ? parseInt(opt.dataset.categoriaId, 10) : null,
+                    controla_inventario: opt.dataset.controlaInventario === '1'
+                });
+            }
+            renderizarItemsEdicionPedido();
+        };
+
+        window.guardarEdicionPedido = async function() {
+            const pedidoId = parseInt(document.getElementById('editar-pedido-id').value, 10);
+            if (!pedidoId) return;
+            if (itemsEdicionPedido.length === 0) {
+                return alert("⚠️ El pedido debe tener al menos un producto.");
+            }
+
+            const btn = document.getElementById('btn-guardar-edicion-pedido');
+            btn.disabled = true;
+            btn.innerText = "Guardando...";
+
+            const payload = {
+                metodo_pago: document.getElementById('editar-metodo-pago').value,
+                observaciones: document.getElementById('editar-observaciones-pedido').value.trim(),
+                detalles: itemsEdicionPedido.map(i => ({
+                    variante_id: i.variante_id,
+                    cantidad: Number(i.cantidad) || 1,
+                    subtotal: (Number(i.precio_unitario) || 0) * (Number(i.cantidad) || 1),
+                    notas: i.notas || ''
+                }))
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/api/pedidos/${pedidoId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "No se pudo actualizar el pedido");
+
+                cerrarModalEditarPedido();
+                await Promise.all([cargarHistorialCaja(), cargarInventario()]);
+                alert(`✅ Pedido #${pedidoId} actualizado e inventario sincronizado.`);
+            } catch (error) {
+                alert(`⚠️ ${error.message || "Error al editar el pedido."}`);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Guardar Cambios";
+            }
+        };
+
+        window.eliminarPedidoHistorial = async function(pedidoId) {
+            if (!confirm(`¿Eliminar el Pedido #${pedidoId}? Si incluye productos de K-Merch, Tienda de Conveniencia o con control de stock, se devolverán al inventario.`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/pedidos/${pedidoId}`, {
+                    method: 'DELETE'
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "No se pudo eliminar el pedido");
+
+                await Promise.all([cargarHistorialCaja(), cargarInventario()]);
+                alert(`🗑️ ${data.mensaje || `Pedido #${pedidoId} eliminado e inventario actualizado.`}`);
+            } catch (error) {
+                alert(`⚠️ ${error.message || "Error al eliminar el pedido."}`);
+            }
+        };
 
         window.imprimirFacturaPedido = function(pedidoId) {
             const pedido = historialVentasHoy.find(p => Number(p.pedido_id) === Number(pedidoId));
@@ -1362,4 +1649,3 @@
     </script>
 </body>
 </html>
-```[cite: 10]
