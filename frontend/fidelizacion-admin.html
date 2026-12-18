@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Fidelización - Seori</title>
+    <!-- 1. El ícono para Android (Chrome) -->
+    <link rel="icon" type="image/png" href="img/logo-seori.png">
+    
+    <!-- 2. El ícono para iPhone (Safari) -->
+    <link rel="apple-touch-icon" href="img/logo-seori.png">
+    <meta name="apple-mobile-web-app-title" content="Seori">
+    
+    <!-- 3. Hacer que se comporte como App (quita la barra de direcciones) -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    
+    <!-- 4. Poner la barra de batería/hora del celular de color oscuro -->
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    
+    <!-- 5. Conectar el archivo Manifest (Paso 2) -->
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #f8f9fa; padding: 30px; color: #111111; margin: 0; }
+        .header-container { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #111111; padding-bottom: 15px; max-width: 1100px; margin: 0 auto 30px auto; }
+        .header-container h1 { margin: 0; font-size: 24px; color: #111111; }
+        .btn-volver { background: #333; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 14px; font-weight: bold; }
+        
+        .main-container { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; border-top: 4px solid #f1c40f; }
+        .card-full { max-width: 1100px; margin: 20px auto 0 auto; background: white; border-radius: 8px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; border-top: 4px solid #25D366; }
+
+        @media (max-width: 850px) {
+            .main-container { grid-template-columns: 1fr; }
+        }
+        
+        h3 { margin-top: 0; margin-bottom: 15px; color: #111; }
+        .tabla-scroll { overflow-x: auto; max-height: 460px; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; color: #555; position: sticky; top: 0; z-index: 1; }
+        
+        .badge-activo { background: #d4edda; color: #155724; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+        .badge-inactivo { background: #f8d7da; color: #721c24; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+        .badge-puntos { background: #fff8db; color: #856404; border: 1px solid #ffeeba; padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; white-space: nowrap; }
+        
+        .btn { padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; border: none; transition: 0.2s; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+        .btn-toggle { background: #111; color: white; }
+        .btn-toggle:hover { background: #333; }
+        .btn-crear { background: #27ae60; color: white; margin-bottom: 15px; width: 100%; padding: 10px; font-size: 14px; justify-content: center; }
+        .btn-wa { background: #25D366; color: white; padding: 7px 11px; white-space: nowrap; }
+        .btn-wa:hover { background: #1ebe5d; }
+
+        .grid-gen-codigos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 15px; }
+        .barra-filtros-codigos { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        
+        /* MODAL */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); z-index: 100; justify-content: center; align-items: center; }
+        .modal-box { background: white; width: 400px; border-radius: 8px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .input-form { width: 100%; padding: 10px; margin-top: 5px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; font-family: inherit; }
+    </style>
+</head>
+<body>
+
+    <div class="header-container">
+        <h1>🎁 Gestión de Fidelización</h1>
+        <a href="admin.html" class="btn-volver">⬅ Volver al Panel</a>
+    </div>
+
+    <div class="main-container">
+        <!-- COLUMNA 1: PREMIOS -->
+        <div class="card">
+            <h3>Catálogo de Premios</h3>
+            <button class="btn btn-crear" onclick="abrirModalCrearPremio()">+ Crear Nuevo Premio</button>
+            <div class="tabla-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Premio</th>
+                            <th>Costo</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-premios">
+                        <tr><td colspan="4" style="text-align: center;">Cargando premios...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- COLUMNA 2: HISTORIAL -->
+        <div class="card" style="border-top-color: #3498db;">
+            <h3>Últimos Canjes Realizados</h3>
+            <div class="tabla-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Celular</th>
+                            <th>Premio Entregado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-historial">
+                        <tr><td colspan="3" style="text-align: center;">Cargando historial...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECCIÓN INFERIOR: TOP 20 CLIENTES CON MÁS PUNTOS -->
+    <div class="card-full">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
+            <h3 style="margin: 0;">🏆 Top 20 Clientes con Más Puntos</h3>
+            <small style="color: #666;">Envía un recordatorio por WhatsApp para incentivar nuevas compras y reclamar premios.</small>
+        </div>
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Cliente</th>
+                        <th>Celular</th>
+                        <th>Puntos</th>
+                        <th>Estado de Premio</th>
+                        <th style="text-align: right;">Incentivar</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-top-clientes">
+                    <tr><td colspan="6" style="text-align: center;">Cargando top de clientes...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SECCIÓN: CÓDIGOS DE URNA / REDES SOCIALES -->
+    <div class="card-full" style="border-top-color: #9b59b6;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+            <h3 style="margin:0;">🎟️ Urna Redes Sociales (Códigos de 1 Solo Uso)</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn" style="background:#111; color:white; padding:8px 12px;" onclick="exportarCSVLote()">⬇ Exportar CSV</button>
+                <button class="btn" style="background:#8e44ad; color:white; padding:8px 12px;" onclick="imprimirPapelitosUrna()">🖨️ Imprimir Papelitos</button>
+            </div>
+        </div>
+
+        <div class="grid-gen-codigos">
+            <div>
+                <label style="font-size:12px; font-weight:bold;">Cantidad total</label>
+                <input type="number" id="gen-cantidad" class="input-form" style="margin-bottom:0;" min="1" max="500" value="100">
+            </div>
+            <div>
+                <label style="font-size:12px; font-weight:bold;">Cuántos de 2 pts</label>
+                <input type="number" id="gen-dos-puntos" class="input-form" style="margin-bottom:0;" min="0" max="500" value="15">
+            </div>
+            <div>
+                <label style="font-size:12px; font-weight:bold;">Prefijo</label>
+                <input type="text" id="gen-prefijo" class="input-form" style="margin-bottom:0;" value="SEO" maxlength="5">
+            </div>
+            <div>
+                <label style="font-size:12px; font-weight:bold;">Nombre de Lote</label>
+                <input type="text" id="gen-lote" class="input-form" style="margin-bottom:0;" placeholder="Ej: DIC-URNA-01">
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+                <button class="btn btn-crear" style="margin-bottom:0;" onclick="generarLoteCodigos()" id="btn-gen-codigos">Generar Lote</button>
+            </div>
+        </div>
+
+        <div class="barra-filtros-codigos">
+            <input type="text" id="filtro-lote" class="input-form" style="width:220px; margin:0;" placeholder="Filtrar por lote..." onchange="cargarCodigosRedes()">
+            <select id="filtro-estado-codigo" class="input-form" style="width:180px; margin:0;" onchange="cargarCodigosRedes()">
+                <option value="">Todos los estados</option>
+                <option value="Disponible">Disponible</option>
+                <option value="Canjeado">Canjeado</option>
+                <option value="Anulado">Anulado</option>
+            </select>
+        </div>
+
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Lote</th>
+                        <th>Puntos (Editable)</th>
+                        <th>Estado</th>
+                        <th>Canjeado por</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-codigos-redes">
+                    <tr><td colspan="6" style="text-align:center;">Cargando códigos...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- MODAL PARA CREAR PREMIO -->
+    <div class="modal-overlay" id="modal-crear">
+        <div class="modal-box">
+            <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Crear Nuevo Premio</h3>
+            
+            <label style="font-weight: bold; font-size: 13px;">1. Selecciona el Producto a Regalar:</label>
+            <select id="select-variante" class="input-form">
+                <option value="" disabled selected>Cargando inventario...</option>
+            </select>
+
+            <label style="font-weight: bold; font-size: 13px;">2. Costo (Stickers necesarios):</label>
+            <input type="number" id="input-costo" class="input-form" min="1" value="10">
+
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button class="btn" style="flex: 1; background: #e74c3c; color: white; padding: 10px; justify-content: center;" onclick="document.getElementById('modal-crear').style.display='none'">Cancelar</button>
+                <button class="btn" style="flex: 1; background: #27ae60; color: white; padding: 10px; justify-content: center;" onclick="guardarNuevoPremio()" id="btn-guardar-premio">Guardar Premio</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+
+        if (localStorage.getItem('rol_activo') !== 'admin') window.location.href = 'login.html';
+
+        let codigosRedesCache = [];
+
+        function construirLinkWhatsApp(cliente, premios) {
+            const digitos = (cliente.celular || '').replace(/\D/g, '');
+            const telefonoWA = digitos.startsWith('57') ? digitos : `57${digitos}`;
+            const nombre = (cliente.nombre || '').trim();
+            const saludo = nombre ? `¡Hola ${nombre}!` : '¡Hola!';
+            const puntos = parseInt(cliente.cantidad_stickers, 10) || 0;
+
+            const premiosActivos = [...(premios || [])].sort((a, b) => a.costo_stickers - b.costo_stickers);
+            const disponibles = premiosActivos.filter(p => puntos >= p.costo_stickers);
+            const proximo = premiosActivos.find(p => puntos < p.costo_stickers);
+
+            let motivacion = '¡Sigue acumulando puntos con tus compras para reclamar deliciosos premios!';
+            if (disponibles.length > 0) {
+                const mejor = disponibles[disponibles.length - 1];
+                motivacion = `¡Ya tienes puntos suficientes para reclamar *${mejor.nombre_premio}*! Ven a visitarnos o sigue sumando puntos para premios aún mayores.`;
+            } else if (proximo) {
+                const faltan = proximo.costo_stickers - puntos;
+                motivacion = `¡Estás a solo *${faltan} punto(s)* de reclamar *${proximo.nombre_premio}*! Te esperamos para seguir sumando.`;
+            }
+
+            const texto = `${saludo} 🍧 En *Seori Korean Ice* tienes *${puntos} punto(s)* acumulados. ${motivacion}`;
+            return `https://wa.me/${telefonoWA}?text=${encodeURIComponent(texto)}`;
+        }
+
+        async function cargarPremios() {
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/premios`);
+                const premios = await res.json();
+                const tbody = document.getElementById('tabla-premios');
+                
+                if (premios.length === 0) return tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">No hay premios configurados.</td></tr>';
+                
+                let html = '';
+                premios.forEach(p => {
+                    const nombre = p.producto_variantes?.productos?.nombre_producto ? 
+                                  `${p.producto_variantes.productos.nombre_producto} (${p.producto_variantes.nombre_variante})` : 
+                                  'Variante Borrada';
+                    const estadoHtml = p.estado ? '<span class="badge-activo">Activo</span>' : '<span class="badge-inactivo">Pausado</span>';
+                    
+                    html += `<tr>
+                        <td><strong>${nombre}</strong></td>
+                        <td>⭐ ${p.costo_stickers}</td>
+                        <td>${estadoHtml}</td>
+                        <td><button class="btn btn-toggle" onclick="toggleEstadoPremio(${p.id}, ${!p.estado})">${p.estado ? 'Pausar' : 'Activar'}</button></td>
+                    </tr>`;
+                });
+                tbody.innerHTML = html;
+            } catch (e) { tbody.innerHTML = '<tr><td colspan="4">Error al cargar.</td></tr>'; }
+        }
+
+        async function cargarHistorial() {
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/historial-canjes`);
+                const historial = await res.json();
+                const tbody = document.getElementById('tabla-historial');
+                
+                if (historial.length === 0) return tbody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No hay canjes recientes.</td></tr>';
+                
+                let html = '';
+                historial.forEach(h => {
+                    const fecha = new Date(h.fecha_canje).toLocaleDateString('es-CO', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+                    const nombre = h.premios_fidelizacion?.producto_variantes?.productos?.nombre_producto || 'Premio';
+                    
+                    html += `<tr>
+                        <td style="color:#666;">${fecha}</td>
+                        <td style="font-weight:bold;">${h.celular_cliente}</td>
+                        <td>🎁 ${nombre}</td>
+                    </tr>`;
+                });
+                tbody.innerHTML = html;
+            } catch (e) { tbody.innerHTML = '<tr><td colspan="3">Error al cargar.</td></tr>'; }
+        }
+
+        async function cargarTopClientes() {
+            const tbody = document.getElementById('tabla-top-clientes');
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/top-clientes`);
+                const data = await res.json();
+                const clientes = data.clientes || [];
+                const premios = data.premios || [];
+
+                if (clientes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">No hay clientes registrados aún.</td></tr>';
+                    return;
+                }
+
+                const premiosOrdenados = [...premios].sort((a, b) => a.costo_stickers - b.costo_stickers);
+
+                let html = '';
+                clientes.forEach((c, idx) => {
+                    const puntos = parseInt(c.cantidad_stickers, 10) || 0;
+                    const disponibles = premiosOrdenados.filter(p => puntos >= p.costo_stickers);
+                    const proximo = premiosOrdenados.find(p => puntos < p.costo_stickers);
+
+                    let estadoPremioHtml = '<span style="color:#666; font-size:12px;">Sin premios activos</span>';
+                    if (disponibles.length > 0) {
+                        const mejor = disponibles[disponibles.length - 1];
+                        estadoPremioHtml = `<span class="badge-activo">🎁 Puede reclamar: ${mejor.nombre_premio}</span>`;
+                    } else if (proximo) {
+                        estadoPremioHtml = `<span style="color:#555; font-size:12px;">Le faltan <strong>${proximo.costo_stickers - puntos}</strong> pts para ${proximo.nombre_premio}</span>`;
+                    }
+
+                    const waUrl = construirLinkWhatsApp(c, premiosOrdenados);
+
+                    html += `
+                        <tr>
+                            <td><strong>${idx + 1}</strong></td>
+                            <td><strong>${c.nombre || 'Cliente sin nombre'}</strong></td>
+                            <td>${c.celular}</td>
+                            <td><span class="badge-puntos">⭐ ${puntos} pts</span></td>
+                            <td>${estadoPremioHtml}</td>
+                            <td style="text-align: right;">
+                                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-wa">💬 WhatsApp</a>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                tbody.innerHTML = html;
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #e74c3c;">Error al cargar el top de clientes.</td></tr>';
+            }
+        }
+
+        async function cargarCodigosRedes() {
+            const lote = encodeURIComponent((document.getElementById('filtro-lote')?.value || '').trim());
+            const estado = encodeURIComponent((document.getElementById('filtro-estado-codigo')?.value || '').trim());
+            const tbody = document.getElementById('tabla-codigos-redes');
+
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/codigos-redes?lote=${lote}&estado=${estado}`);
+                const lista = await res.json();
+                codigosRedesCache = Array.isArray(lista) ? lista : [];
+
+                if (codigosRedesCache.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#666;">No hay códigos en este filtro.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = codigosRedesCache.map(c => {
+                    const badge = c.estado === 'Disponible'
+                        ? '<span class="badge-activo">Disponible</span>'
+                        : (c.estado === 'Canjeado'
+                            ? '<span class="badge-puntos">Canjeado</span>'
+                            : '<span class="badge-inactivo">Anulado</span>');
+
+                    const puntosInput = c.estado === 'Disponible'
+                        ? `<input type="number" min="1" value="${c.puntos}" id="pts-${c.id}" style="width:65px; padding:4px; border:1px solid #ccc; border-radius:4px;">
+                           <button class="btn btn-toggle" onclick="guardarPuntosCodigo(${c.id})">Guardar</button>`
+                        : `<strong>⭐ ${c.puntos}</strong>`;
+
+                    const accion = c.estado === 'Disponible'
+                        ? `<button class="btn" style="background:#e74c3c; color:white;" onclick="anularCodigo(${c.id})">Anular</button>`
+                        : '-';
+
+                    return `
+                        <tr>
+                            <td><strong>${c.codigo}</strong></td>
+                            <td>${c.lote}</td>
+                            <td>${puntosInput}</td>
+                            <td>${badge}</td>
+                            <td>${c.celular_cliente || '-'}</td>
+                            <td>${accion}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#e74c3c;">Error al cargar códigos.</td></tr>';
+            }
+        }
+
+        async function generarLoteCodigos() {
+            const cantidad = parseInt(document.getElementById('gen-cantidad').value, 10);
+            const cantidad_2_puntos = parseInt(document.getElementById('gen-dos-puntos').value, 10) || 0;
+            const prefijo = document.getElementById('gen-prefijo').value.trim();
+            const lote = document.getElementById('gen-lote').value.trim();
+
+            const btn = document.getElementById('btn-gen-codigos');
+            btn.disabled = true;
+            btn.innerText = 'Generando...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/codigos-redes/generar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cantidad, cantidad_2_puntos, prefijo, lote })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert(data.error || 'Error al generar lote');
+
+                alert(data.mensaje);
+                await cargarCodigosRedes();
+            } catch (e) {
+                alert('Error de conexión al generar códigos.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Generar Lote';
+            }
+        }
+
+        async function guardarPuntosCodigo(id) {
+            const puntos = parseInt(document.getElementById(`pts-${id}`).value, 10);
+            const res = await fetch(`${API_BASE}/api/admin/codigos-redes/${id}/puntos`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ puntos })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error || 'No se pudo actualizar');
+            alert('Puntos actualizados');
+            cargarCodigosRedes();
+        }
+
+        async function anularCodigo(id) {
+            if (!confirm('¿Anular este código para que no pueda canjearse?')) return;
+            const res = await fetch(`${API_BASE}/api/admin/codigos-redes/${id}/anular`, { method: 'PUT' });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error || 'No se pudo anular');
+            cargarCodigosRedes();
+        }
+
+        function exportarCSVLote() {
+            if (!codigosRedesCache.length) return alert('No hay códigos para exportar.');
+            const filas = [['codigo', 'lote', 'puntos', 'estado', 'celular_cliente']];
+            codigosRedesCache.forEach(c => filas.push([c.codigo, c.lote, c.puntos, c.estado, c.celular_cliente || '']));
+            const csv = filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `codigos-seori-${Date.now()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function imprimirPapelitosUrna() {
+            const disponibles = codigosRedesCache.filter(c => c.estado === 'Disponible');
+            if (!disponibles.length) return alert('No hay códigos disponibles para imprimir.');
+
+            const win = window.open('', '_blank');
+            const tarjetas = disponibles.map(c => `
+                <div style="border:1px dashed #111; padding:12px; text-align:center; border-radius:6px;">
+                    <div style="font-size:11px; color:#555;">SEORI KOREAN ICE • REDES</div>
+                    <div style="font-size:20px; font-weight:900; letter-spacing:2px; margin:6px 0;">${c.codigo}</div>
+                    <div style="font-size:10px; color:#666;">Canjea en Seori Rewards</div>
+                </div>
+            `).join('');
+
+            win.document.write(`
+                <html><head><title>Papelitos Urna Seori</title></head>
+                <body style="font-family:sans-serif; padding:20px;">
+                    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px;">${tarjetas}</div>
+                    <script>window.print();<\/script>
+                </body></html>
+            `);
+            win.document.close();
+        }
+
+        async function toggleEstadoPremio(id, nuevoEstado) {
+            try {
+                await fetch(`${API_BASE}/api/admin/premios/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ estado: nuevoEstado })
+                });
+                cargarPremios();
+                cargarTopClientes();
+            } catch (e) { alert('Error de conexión'); }
+        }
+
+        async function abrirModalCrearPremio() {
+            document.getElementById('modal-crear').style.display = 'flex';
+            const select = document.getElementById('select-variante');
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/productos`);
+                const productos = await res.json();
+                
+                select.innerHTML = '<option value="" disabled selected>-- Selecciona un producto --</option>';
+                
+                productos.forEach(prod => {
+                    if (prod.producto_variantes) {
+                        prod.producto_variantes.forEach(variante => {
+                            select.innerHTML += `<option value="${variante.id}">${prod.nombre_producto} (${variante.nombre_variante})</option>`;
+                        });
+                    }
+                });
+            } catch (e) {
+                select.innerHTML = '<option value="" disabled>Error al cargar inventario</option>';
+            }
+        }
+
+        async function guardarNuevoPremio() {
+            const varianteId = document.getElementById('select-variante').value;
+            const costo = document.getElementById('input-costo').value;
+            
+            if (!varianteId) return alert("Por favor selecciona un producto.");
+            if (costo < 1) return alert("El costo debe ser de al menos 1 sticker.");
+
+            const btn = document.getElementById('btn-guardar-premio');
+            btn.innerText = "Guardando..."; btn.disabled = true;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/premios`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ variante_id: varianteId, costo_stickers: costo })
+                });
+
+                if (!res.ok) throw new Error("Error al guardar");
+
+                document.getElementById('modal-crear').style.display = 'none';
+                document.getElementById('select-variante').value = "";
+                document.getElementById('input-costo').value = "10";
+                
+                alert("¡Premio creado con éxito!");
+                cargarPremios();
+                cargarTopClientes();
+
+            } catch (error) {
+                alert("Hubo un error al crear el premio.");
+            } finally {
+                btn.innerText = "Guardar Premio"; btn.disabled = false;
+            }
+        }
+
+        
+        cargarPremios();
+        cargarHistorial();
+        cargarTopClientes();
+        cargarCodigosRedes();
+    </script>
+</body>
+</html>

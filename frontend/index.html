@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seori - Punto de Venta (POS)</title>
+    <!-- 1. El ícono para Android (Chrome) -->
+    <link rel="icon" type="image/png" href="img/logo-seori.png">
+    
+    <!-- 2. El ícono para iPhone (Safari) -->
+    <link rel="apple-touch-icon" href="img/logo-seori.png">
+    <meta name="apple-mobile-web-app-title" content="Seori">
+    
+    <!-- 3. Hacer que se comporte como App (quita la barra de direcciones) -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    
+    <!-- 4. Poner la barra de batería/hora del celular de color oscuro -->
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    
+    <!-- 5. Conectar el archivo Manifest (Paso 2) -->
+    <link rel="manifest" href="manifest.json">
+
+    <style>
+        * { box-sizing: border-box; }
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; color: #111111; display: flex; height: 100vh; overflow: hidden; }
+        
+        .top-bar { position: absolute; top: 0; left: 0; right: 0; height: 60px; background: #111111; color: white; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; z-index: 10; border-bottom: 1px solid #333333; }
+        .top-bar h2 { margin: 0; color: #ffffff; font-size: 18px; }
+        .btn-salir { background: #333333; color: white; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .btn-admin { background: #ffffff; color: #111111; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; text-decoration: none; margin-right: 10px; display: none; font-size: 13px; }
+        .btn-cerrar-turno { background: #555555; color: white; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; margin-right: 10px; font-size: 13px; }
+        .btn-historial { background: #3498db; color: white; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 13px; margin-right: 10px; }
+        .btn-cumple { background: #e84393; color: white; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 13px; margin-right: 10px; transition: 0.2s; }
+        .btn-cumple:hover { background: #d63031; }
+
+        .pos-container { display: flex; width: 100%; margin-top: 60px; height: calc(100vh - 60px); }
+
+        .panel-izquierdo { flex: 6.5; display: flex; flex-direction: column; background: #f1f2f6; }
+        .barra-categorias { display: flex; background: white; padding: 15px; gap: 10px; overflow-x: auto; border-bottom: 1px solid #e0e0e0; }
+        .btn-categoria { padding: 10px 16px; background: #ffffff; border: 1px solid #dcdde1; border-radius: 6px; cursor: pointer; font-weight: 600; color: #555555; white-space: nowrap; transition: all 0.2s; font-size: 14px; }
+        .btn-categoria:hover { background: #f8f9fa; }
+        .btn-categoria.activa { background: #111111; color: white; border-color: #111111; }
+
+        .panel-productos { padding: 20px; overflow-y: auto; flex: 1; }
+        .grid-productos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .card-producto { background: white; border-radius: 8px; padding: 10px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; display: flex; flex-direction: column; justify-content: space-between; height: 195px; position: relative; }
+        .card-producto:active { transform: scale(0.97); }
+        .card-producto.agotado { opacity: 0.5; cursor: not-allowed; }
+        .badge-stock { position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: #eef2f7; color: #333; }
+        .badge-stock.sin-stock { background: #fee2e2; color: #b91c1c; }
+        .img-producto { width: 100%; height: 82px; object-fit: contain; border-radius: 4px; margin-bottom: 6px; background: transparent; }
+        .card-producto h4 { margin: 0 0 3px 0; font-size: 13px; color: #111111; line-height: 1.2; }
+        .card-producto p { margin: 0; font-size: 11px; color: #666666; font-weight: 500; }
+        .card-producto .precio { margin-top: auto; font-size: 15px; color: #111111; font-weight: bold; }
+
+        /* --- PANEL TICKET Y LISTA (ESTRUCTURA COMPACTA) --- */
+        .panel-ticket { flex: 3.5; background: white; border-left: 1px solid #e0e0e0; display: flex; flex-direction: column; padding: 15px; height: 100%; overflow: hidden; }
+        
+        .lista-ticket { flex: 1 1 0; overflow-y: auto; border-bottom: 2px dashed #eeeeee; margin-bottom: 10px; padding-right: 5px; }
+        .item-ticket { display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #f8f9fa; min-height: min-content; }
+        
+        .item-info { flex: 1; }
+        .item-info strong { display: block; font-size: 14px; color: #111111; }
+        .item-info small { color: #666666; font-size: 12px; display: block; margin-top: 3px; }
+        .item-controles { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+        .btn-cant { background: #111111; color: white; border: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: bold; font-size: 12px; }
+        
+        /* --- ZONA DE COBRO OPTIMIZADA --- */
+        .zona-cobro { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
+        .total-texto { font-size: 16px; color: #333333; }
+        .total-monto { font-size: 24px; color: #111111; font-weight: bold; }
+        
+        .input-compacto { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #dcdde1; font-size: 13px; outline: none; font-family: inherit; }
+        .input-form { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #dcdde1; font-size: 13px; outline: none; }
+        
+        .btn-cobrar { width: 100%; padding: 12px; background: #111111; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 5px; transition: background 0.2s; }
+        .btn-cobrar:hover { background: #333333; }
+
+        /* --- MÓDULO FIDELIZACIÓN Y LUPA --- */
+        .fidelizacion-container { background: #e3f2fd; border-radius: 6px; border-left: 4px solid #3498db; padding: 10px; }
+        .grupo-buscador { display: flex; gap: 6px; margin-top: 5px; }
+        .btn-lupa { background: #3498db; color: white; border: none; padding: 0 15px; border-radius: 6px; cursor: pointer; font-size: 16px; transition: 0.2s; }
+        .btn-lupa:hover { background: #2980b9; }
+        
+        .contenedor-premios { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #bdc3c7; }
+        .btn-premio { width: 100%; background: #ffc107; color: #333; border: none; padding: 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; margin-top: 4px; text-align: left; transition: 0.2s; }
+        .btn-premio:hover { background: #e0a800; }
+
+        /* MODAL CUMPLEAÑOS ALERTA CAJERO */
+        .modal-cumple { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; }
+        .cumple-box { background: white; width: 350px; border-radius: 12px; text-align: center; overflow: hidden; animation: pop 0.4s ease-out; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .cumple-header { background: #ff4757; color: white; padding: 25px; font-size: 45px; margin-bottom: 10px; }
+        .cumple-body { padding: 0 20px 20px 20px; color: #333; }
+        .btn-wa { background: #25D366; color: white; border: none; padding: 12px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 15px; width: 100%; font-size: 15px; display: flex; justify-content: center; align-items: center; gap: 8px; text-decoration: none; transition: 0.2s; }
+        .btn-wa:hover { background: #20b858; }
+        .btn-cerrar-cumple { background: #f1f2f6; color: #555; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px; width: 100%; transition: 0.2s; }
+        .btn-cerrar-cumple:hover { background: #e2e4eb; }
+        @keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        /* MODALES GENERALES */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
+        .modal-apertura-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 200; justify-content: center; align-items: center; }
+        #modal-editar-pedido { z-index: 150; }
+        
+        .modal-box { background: white; width: 500px; max-width: 90%; border-radius: 8px; padding: 25px; box-shadow: 0 6px 20px rgba(0,0,0,0.1); max-height: 90vh; overflow-y: auto; border: 1px solid #e0e0e0; }
+        .modal-box h3 { margin-top: 0; color: #111111; border-bottom: 1px solid #eeeeee; padding-bottom: 10px; font-size: 18px; }
+        .modal-section { margin-bottom: 15px; background: #f8f9fa; padding: 12px; border-radius: 6px; border-left: 4px solid #111111; }
+        .modal-section h4 { margin: 0 0 10px 0; color: #111111; font-size: 14px; }
+        .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .check-item { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; padding: 4px 0; color: #333333; }
+        .radio-sabor { transform: scale(1.2); margin-right: 5px; }
+        .modal-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; border-top: 1px solid #eeeeee; padding-top: 15px; }
+        .modal-total { font-size: 18px; font-weight: bold; color: #111111; }
+        .btn-modal-add { background: #111111; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .btn-modal-cancel { background: #7f8c8d; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+        /* HISTORIAL: BUSCADOR, NOTAS, ACCIONES E IMPRIMIR FACTURA */
+        .barra-busqueda-historial { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
+        .input-buscar-pedido { flex: 1; padding: 9px 12px; border: 1px solid #dcdde1; border-radius: 6px; font-size: 13px; outline: none; }
+        .input-buscar-pedido:focus { border-color: #111111; }
+        .btn-limpiar-busqueda { background: #f1f2f6; color: #333; border: 1px solid #dcdde1; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-imprimir-factura { background: #111111; color: #ffffff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-imprimir-factura:hover { background: #333333; }
+        .btn-editar-pedido { background: #f39c12; color: #ffffff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-editar-pedido:hover { background: #d68910; }
+        .btn-eliminar-pedido { background: #e74c3c; color: #ffffff; border: none; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .btn-eliminar-pedido:hover { background: #c0392b; }
+        .caja-observaciones-pedido { background: #fff8e1; border-left: 3px solid #f39c12; padding: 7px 10px; border-radius: 4px; font-size: 12px; color: #5d4037; margin-bottom: 10px; }
+        .nota-item-historial { display: block; color: #0f5132; background: #d1e7dd; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-top: 3px; }
+        .badge-inv-item { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #e8f5e9; color: #1e6b34; margin-left: 6px; }
+
+        /* MODAL EDITAR PEDIDO */
+        .fila-editar-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #e0e0e0; }
+        .fila-editar-item:last-child { border-bottom: none; }
+        .barra-agregar-edicion { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .barra-agregar-edicion select { flex: 1; min-width: 200px; padding: 8px; border-radius: 6px; border: 1px solid #dcdde1; font-size: 13px; }
+        .btn-agregar-edicion { background: #27ae60; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <h2>Seori POS</h2>
+        <div>
+            <!-- INDICADOR DE CONEXIÓN -->
+            <div id="indicador-conexion" style="display: inline-flex; align-items: center; gap: 8px; font-weight: bold; font-size: 14px; background: #e8f5e9; color: #2e7d32; padding: 5px 12px; border-radius: 20px; border: 1px solid #c8e6c9; margin-right: 15px;">
+                <span id="icono-conexion">🟢</span> <span id="texto-conexion">En línea</span>
+            </div>
+            
+            <span id="nombre-cajero" style="margin-right: 15px; font-weight: 500; font-size: 14px;"></span>
+            
+            <!-- BOTON CUMPLEAÑEROS HOY -->
+            <button class="btn-cumple" onclick="abrirModalListaCumples()">🎂 Cumpleañeros Hoy</button>
+            
+            <button class="btn-historial" onclick="abrirModalHistorial()">🕒 Historial Ventas</button>
+            <button class="btn-cerrar-turno" onclick="iniciarCierreTurno()">Cerrar Turno</button>
+            <a href="admin.html" id="btn-admin" class="btn-admin">⚙️ Panel Admin</a>
+            <button class="btn-salir" onclick="cerrarSesion()">Cerrar Sesión</button>
+        </div>
+    </div>
+
+    <div class="pos-container">
+        <div class="panel-izquierdo">
+            <div class="barra-categorias">
+                <button class="btn-categoria activa" onclick="filtrarCategoria(1, this)">🍧 Bingsu</button>
+                <button class="btn-categoria" onclick="filtrarCategoria(2, this)">🍦 K-Soft</button>
+                <button class="btn-categoria" onclick="filtrarCategoria(3, this)">☕ K-Coffee</button>
+                <button class="btn-categoria" onclick="filtrarCategoria(4, this)">🍓 Toppings</button>
+                <button class="btn-categoria" onclick="filtrarCategoria(5, this)">🥤 Bebidas Frías</button>
+                <button class="btn-categoria" onclick="filtrarCategoria(6, this)">🎎 K-Merch</button>
+                <button class="btn-categoria" onclick="filtrarCategoria(7, this)">🏪 Tienda de Conveniencia</button>
+            </div>
+            <div class="panel-productos">
+                <div class="grid-productos" id="grid-productos">
+                    <h3 style="grid-column: 1 / -1; text-align: center; color: #666666;">Cargando inventario...</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-ticket">
+            <h3 style="margin-top: 0; text-align: center; border-bottom: 1px solid #eeeeee; padding-bottom: 5px; margin-bottom: 10px; font-size: 15px;">Ticket Actual <span id="label-turno" style="color:#666; font-size:12px;"></span></h3>
+            
+            <div class="lista-ticket" id="lista-ticket"></div>
+            
+            <!-- ZONA DE COBRO OPTIMIZADA -->
+            <div class="zona-cobro">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span class="total-texto">Total:</span>
+                    <span class="total-monto" id="total-monto">$0</span>
+                </div>
+                
+                <textarea id="observaciones_pedido" class="input-compacto" placeholder="Observaciones (Ej: Para llevar...)" style="height: 35px; resize: none;"></textarea>
+
+                <select id="metodo_pago" class="input-compacto" onchange="togglePagoMixto()">
+                    <option value="" disabled selected>-- Selecciona método de pago --</option>
+                    <option value="Efectivo">💵 Efectivo</option>
+                    <option value="QR">📱 QR Bold</option>
+                    <option value="Transferencia">🏦 Transferencia</option>
+                    <option value="Mixto">Pago Mixto (Efectivo + Transferencia)</option>
+                </select>
+                
+                <!-- CAJA OCULTA PARA PAGO MIXTO -->
+                <div id="caja-pago-mixto" style="display: none; background: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 10px; border: 1px solid #ddd;">
+                    <label style="font-size: 13px; color: #555;">Monto en Efectivo:</label>
+                    <input type="number" id="monto-efectivo-mixto" class="input-form" style="margin-bottom: 10px;" oninput="calcularRestanteMixto()">
+
+                    <label style="font-size: 13px; color: #555;">Restante por Transferencia/QR:</label>
+                    <input type="number" id="monto-transferencia-mixto" class="input-form" readonly style="background: #e9ecef; font-weight: bold;">
+                </div>
+
+                <!-- CALCULADORA DE VUELTOS -->
+                <div id="calculadora-vueltos" style="background: #f1f2f6; padding: 8px 10px; border-radius: 6px; border-left: 4px solid #27ae60; display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <label style="font-size: 12px; font-weight: bold; color: #555;">Paga con: $</label>
+                        <input type="number" id="monto-recibido" class="input-compacto" placeholder="50000" style="width: 100px; text-align: right;" oninput="calcularVueltos()">
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 13px; font-weight: bold; color: #555;">Cambio:</span>
+                        <span id="texto-vueltos" style="font-size: 18px; font-weight: bold; color: #111;">$0</span>
+                    </div>
+                </div>
+
+                <!-- MÓDULO FIDELIZACIÓN Y CANJE -->
+                <div class="fidelizacion-container">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label style="font-size: 12px; font-weight: bold; color: #111;">📱 Celular (Fidelización)</label>
+                        <span id="info-stickers" style="font-size: 11px; font-weight: bold; color: #27ae60; display: none;"></span>
+                    </div>
+                    
+                    <div class="grupo-buscador">
+                        <input type="text" id="cliente-celular" class="input-compacto" placeholder="Ej: 3001234567" maxlength="10">
+                        <button class="btn-lupa" onclick="buscarPremiosCliente()" id="btn-buscar-cliente">🔍</button>
+                    </div>
+
+                    <!-- AQUÍ APARECERÁN LOS PREMIOS SI EL CLIENTE TIENE PUNTOS -->
+                    <div id="contenedor-premios" class="contenedor-premios"></div>
+                </div>
+
+                <button class="btn-cobrar" onclick="procesarVenta()" id="btn-cobrar">Cobrar Venta</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PERSONALIZACION -->
+    <div class="modal-overlay" id="modal-personalizacion">
+        <div class="modal-box">
+            <h3>Preparar: <span id="modal-nombre"></span></h3>
+            <div class="modal-section" id="sec-sabor">
+                <h4>Sabor de Helado Base</h4>
+                <div class="check-grid">
+                    <label class="check-item"><input type="radio" name="saborHelado" value="Vainilla" class="radio-sabor" checked> Vainilla (Clásico)</label>
+                    <label class="check-item"><input type="radio" name="saborHelado" value="Sabor del Día" class="radio-sabor"> Sabor del Día</label>
+                </div>
+            </div>
+            <div class="modal-section" id="sec-toppings">
+                <h4 id="titulo-toppings">Toppings</h4>
+                <div class="check-grid" id="modal-lista-toppings"></div>
+            </div>
+            <div class="modal-section" id="sec-salsas">
+                <h4 id="titulo-salsas">Salsas</h4>
+                <div class="check-grid">
+                    <label class="check-item"><input type="checkbox" class="chk-salsa" value="Chocolate" onchange="calcularExtras()"> Chocolate</label>
+                    <label class="check-item"><input type="checkbox" class="chk-salsa" value="Fresa" onchange="calcularExtras()"> Fresa</label>
+                    <label class="check-item"><input type="checkbox" class="chk-salsa" value="Caramelo" onchange="calcularExtras()"> Caramelo</label>
+                    <label class="check-item"><input type="checkbox" class="chk-salsa" value="Leche Condensada" onchange="calcularExtras()"> L. Condensada</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-modal-cancel" onclick="cerrarModal()">Cancelar</button>
+                <div class="modal-total">Total: $<span id="modal-total-calc"></span></div>
+                <button class="btn-modal-add" onclick="confirmarPersonalizacion()">Agregar al Ticket</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: VARIANTES DE MERCH -->
+    <div class="modal-overlay" id="modal-variantes-merch">
+        <div class="modal-box" style="width: 400px;">
+            <h3>Seleccionar Opción: <br><span id="modal-merch-nombre" style="font-size: 15px; font-weight: normal;"></span></h3>
+            <div class="modal-section">
+                <h4>Variantes disponibles</h4>
+                <div id="modal-merch-lista-variantes" style="display: flex; flex-direction: column; gap: 10px;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-modal-cancel" onclick="cerrarModalMerch()">Cancelar</button>
+                <button class="btn-modal-add" onclick="confirmarMerch()">Agregar al Ticket</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE APERTURA -->
+    <div class="modal-apertura-overlay" id="modal-apertura">
+        <div class="modal-box" style="text-align: center;">
+            <h2 style="color: #111111; margin-top: 0; font-size: 22px;">💰 Apertura de Caja</h2>
+            <p style="color: #555555; font-size: 14px; margin-bottom: 25px;">No hay un turno abierto. Por favor, ingresa el dinero físico que hay en la gaveta para base de cambios.</p>
+            <div style="text-align: left; margin-bottom: 25px;">
+                <label style="font-weight: 600; color: #555555; font-size: 13px;">Monto Base de Apertura:</label>
+                <input type="number" id="input-monto-base" placeholder="Ej: 50000" style="width: 100%; padding: 12px; margin-top: 8px; font-size: 18px; border: 1px solid #dcdde1; border-radius: 6px; box-sizing: border-box; text-align: center;">
+            </div>
+            <button class="btn-cobrar" style="background: #111111;" onclick="abrirCajaTurno()" id="btn-abrir-caja">Abrir Turno y Empezar a Vender</button>
+        </div>
+    </div>
+
+    <!-- MODAL DE CIERRE DE CAJA -->
+    <div class="modal-overlay" id="modal-cierre">
+        <div class="modal-box" style="text-align: center;">
+            <h2 style="color: #111111; margin-top: 0; font-size: 22px;">🔒 Cierre de Turno</h2>
+            <p style="color: #555555; font-size: 14px; margin-bottom: 20px;">Cuenta el dinero físico que hay en la gaveta y digita el monto total (incluyendo tu base inicial).</p>
+            <div style="text-align: left; margin-bottom: 15px;">
+                <label style="font-weight: 600; color: #555555; font-size: 13px;">Efectivo Físico Contado:</label>
+                <input type="number" id="input-efectivo-fisico" placeholder="Ej: 150000" style="width: 100%; padding: 12px; margin-top: 8px; font-size: 18px; border: 1px solid #dcdde1; border-radius: 6px; box-sizing: border-box; text-align: center;">
+            </div>
+            <div style="text-align: left; margin-bottom: 25px;">
+                <label style="font-weight: 600; color: #555555; font-size: 13px;">Notas o Novedades (Opcional):</label>
+                <textarea id="input-notas-cierre" rows="2" placeholder="Faltó dinero por X razón..." style="width: 100%; padding: 10px; margin-top: 8px; font-size: 14px; border: 1px solid #dcdde1; border-radius: 6px; box-sizing: border-box; outline: none;"></textarea>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-modal-cancel" style="flex: 1;" onclick="document.getElementById('modal-cierre').style.display='none'">Cancelar</button>
+                <button class="btn-cobrar" style="background: #111111; flex: 2;" onclick="procesarCierreTurno()" id="btn-procesar-cierre">Confirmar Cierre</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL HISTORIAL DE CAJA -->
+    <div class="modal-overlay" id="modal-historial">
+        <div class="modal-box" style="width: 680px; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 12px;">
+                <h2 style="margin: 0; font-size: 20px; color: #111111;">🕒 Historial de Ventas (Hoy)</h2>
+                <button type="button" onclick="cerrarModalHistorial()" style="background: #e74c3c; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold;">Cerrar</button>
+            </div>
+            <div class="barra-busqueda-historial">
+                <input type="text" id="buscar-pedido-historial" class="input-buscar-pedido" placeholder="Consultar por N° de pedido (ej. 12), producto o nota..." oninput="renderizarHistorialFiltrado()">
+                <button type="button" class="btn-limpiar-busqueda" onclick="limpiarFiltroHistorial()">Limpiar</button>
+            </div>
+            <div id="contenido-historial" style="overflow-y: auto; flex-grow: 1;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL EDITAR PEDIDO -->
+    <div class="modal-overlay" id="modal-editar-pedido">
+        <div class="modal-box" style="width: 580px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 14px;">
+                <h3 id="titulo-editar-pedido" style="margin: 0; border: none; padding: 0;">✏️ Editar Pedido</h3>
+                <button type="button" onclick="cerrarModalEditarPedido()" style="background: #eee; color: #111; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-weight: bold;">✕</button>
+            </div>
+
+            <input type="hidden" id="editar-pedido-id">
+
+            <div class="modal-section">
+                <h4>Productos del Pedido</h4>
+                <div id="lista-items-editar-pedido"></div>
+                <div class="barra-agregar-edicion">
+                    <select id="select-producto-edicion"></select>
+                    <button type="button" class="btn-agregar-edicion" onclick="agregarItemEdicionPedido()">+ Agregar</button>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                <div>
+                    <label for="editar-metodo-pago">Método de Pago</label>
+                    <select id="editar-metodo-pago" class="input-form">
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="QR">QR Bold</option>
+                        <option value="Transferencia">Transferencia</option>
+                        <option value="Mixto">Mixto</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Total Actualizado</label>
+                    <div id="editar-total-pedido" style="padding: 8px 10px; background: #f1f2f6; border-radius: 6px; font-weight: bold; font-size: 16px;">$0</div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <label for="editar-observaciones-pedido">Observaciones</label>
+                <textarea id="editar-observaciones-pedido" rows="2" class="input-form" placeholder="Observaciones del pedido..."></textarea>
+            </div>
+
+            <div class="modal-footer" style="margin-top: 10px; padding-top: 12px;">
+                <button type="button" class="btn-modal-cancel" onclick="cerrarModalEditarPedido()">Cancelar</button>
+                <button type="button" class="btn-modal-add" id="btn-guardar-edicion-pedido" onclick="guardarEdicionPedido()">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL LISTA DE CUMPLEAÑEROS DE HOY -->
+    <div class="modal-overlay" id="modal-lista-cumples">
+        <div class="modal-box" style="width: 500px; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 20px; color: #111111;">🎂 Cumpleañeros de Hoy</h2>
+                <button onclick="document.getElementById('modal-lista-cumples').style.display='none'" style="background: #e74c3c; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold;">Cerrar</button>
+            </div>
+            <p style="font-size: 13px; color: #666; margin-top: 0;">Lista de clientes que cumplen años en el día de hoy.</p>
+            <div id="contenido-lista-cumples" style="overflow-y: auto; flex-grow: 1; max-height: 400px;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL CUMPLEAÑOS (ALERTA INDIVIDUAL CAJERO) -->
+    <div class="modal-cumple" id="modal-cumple">
+        <div class="cumple-box">
+            <div class="cumple-header">🎂🎉</div>
+            <div class="cumple-body">
+                <h2 style="margin: 0 0 5px 0; color: #111;">¡Feliz Cumpleaños!</h2>
+                <p style="margin-top: 5px; color: #555; font-size: 14px;">El cliente <strong id="cumple-nombre" style="color: #ff4757; font-size: 16px;"></strong> está celebrando su día hoy.</p>
+                <p style="font-size: 13px; color: #888; margin-top: -5px;">Celular: <span id="cumple-celular"></span></p>
+                
+                <a id="btn-wa-cumple" class="btn-wa" target="_blank">📲 Enviar Mensaje de Felicitación</a>
+                <button class="btn-cerrar-cumple" onclick="document.getElementById('modal-cumple').style.display='none'">Cerrar y Continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+
+        // ==========================================
+        // MODO OFFLINE Y SINCRONIZACIÓN
+        // ==========================================
+        window.addEventListener('online', manejarConexion);
+        window.addEventListener('offline', manejarConexion);
+        document.addEventListener('DOMContentLoaded', manejarConexion);
+
+        function manejarConexion() {
+            const indicador = document.getElementById('indicador-conexion');
+            const icono = document.getElementById('icono-conexion');
+            const texto = document.getElementById('texto-conexion');
+            
+            let pendientes = JSON.parse(localStorage.getItem('pedidos_offline')) || [];
+
+            if (navigator.onLine) {
+                if (pendientes.length > 0) {
+                    indicador.style.background = '#fff3cd'; 
+                    indicador.style.color = '#856404';
+                    icono.innerText = '⏳';
+                    texto.innerText = `Sincronizando ${pendientes.length} ventas...`;
+                    sincronizarPedidos();
+                } else {
+                    indicador.style.background = '#e8f5e9'; 
+                    indicador.style.color = '#2e7d32';
+                    icono.innerText = '🟢';
+                    texto.innerText = 'En línea';
+                }
+            } else {
+                indicador.style.background = '#f8d7da'; 
+                indicador.style.color = '#721c24';
+                icono.innerText = '🔴';
+                texto.innerText = pendientes.length > 0 ? `Sin internet (${pendientes.length} por subir)` : 'Sin internet (Modo Local)';
+            }
+        }
+
+        function guardarVentaOffline(pedido_data) {
+            let pendientes = JSON.parse(localStorage.getItem('pedidos_offline')) || [];
+            pedido_data._local_id = Date.now(); 
+            pendientes.push(pedido_data);
+            localStorage.setItem('pedidos_offline', JSON.stringify(pendientes));
+            
+            alert("📡 Sin conexión: La venta se guardó localmente y el ticket se imprimirá. Se subirá cuando regrese el internet.");
+            manejarConexion(); 
+        }
+
+        async function sincronizarPedidos() {
+            let pendientes = JSON.parse(localStorage.getItem('pedidos_offline')) || [];
+            if (pendientes.length === 0) return;
+
+            for (let i = 0; i < pendientes.length; i++) {
+                let pedido = pendientes[i];
+                try {
+                    const res = await fetch(`${API_BASE}/api/pedidos`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(pedido)
+                    });
+
+                    if (res.ok) {
+                        pendientes.splice(i, 1);
+                        i--; 
+                        localStorage.setItem('pedidos_offline', JSON.stringify(pendientes));
+                    }
+                } catch (error) {
+                    console.error("Fallo al sincronizar el pedido:", error);
+                    break; 
+                }
+            }
+            manejarConexion(); 
+        }
+
+        const rolActivo = localStorage.getItem('rol_activo');
+        
+        if (!rolActivo) {
+            window.location.href = 'login.html';
+        } else if (rolActivo === 'cocina') {
+            window.location.href = 'preparacion.html';
+        } else if (rolActivo !== 'admin' && rolActivo !== 'caja') {
+            window.location.href = 'login.html';
+        }
+
+        document.getElementById('nombre-cajero').innerText = "Cajero: " + localStorage.getItem('usuario_activo');
+        if (rolActivo === 'admin') document.getElementById('btn-admin').style.display = 'inline-block';
+        window.cerrarSesion = () => { localStorage.clear(); window.location.href = 'login.html'; };
+
+        let todosLosProductos = [];
+        let categoriaActivaActual = 1;
+        let carrito = [];
+        let itemTemporal = null; 
+        let merchTemporal = null; 
+        let turnoActualId = null;
+        let granTotalVenta = 0; 
+        let historialVentasHoy = [];
+        let itemsEdicionPedido = [];
+
+        async function iniciarSistema() {
+            try {
+                const respuesta = await fetch(`${API_BASE}/api/turnos/activo`);
+                const data = await respuesta.json();
+                if (data.activo) {
+                    turnoActualId = data.turno.id;
+                    document.getElementById('label-turno').innerText = `(Turno #${turnoActualId})`;
+                    cargarInventario(); 
+                } else {
+                    document.getElementById('modal-apertura').style.display = 'flex';
+                }
+            } catch (error) {
+                console.error("Error conectando:", error);
+                alert("No se pudo verificar el estado de la caja.");
+            }
+        }
+
+        window.abrirCajaTurno = async function() {
+            const monto = parseFloat(document.getElementById('input-monto-base').value);
+            if (isNaN(monto) || monto < 0) return alert("Ingresa una base válida.");
+            
+            const btn = document.getElementById('btn-abrir-caja');
+            btn.innerText = "Abriendo..."; btn.disabled = true;
+
+            try {
+                const idUsuario = localStorage.getItem('usuario_id') || 1; 
+                const res = await fetch(`${API_BASE}/api/turnos/abrir`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ usuario_id: idUsuario, monto_base_apertura: monto })
+                });
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                
+                turnoActualId = data.turno.id;
+                document.getElementById('label-turno').innerText = `(Turno #${turnoActualId})`;
+                alert(`¡Caja abierta con éxito!\nBase: $${monto}`);
+                document.getElementById('modal-apertura').style.display = 'none';
+                cargarInventario();
+            } catch (e) {
+                alert("Error al registrar apertura.");
+                btn.innerText = "Abrir Turno y Empezar a Vender"; btn.disabled = false;
+            }
+        };
+
+        window.iniciarCierreTurno = function() {
+            if (!turnoActualId) return alert("No hay un turno abierto para cerrar.");
+            document.getElementById('input-efectivo-fisico').value = '';
+            document.getElementById('input-notas-cierre').value = '';
+            document.getElementById('modal-cierre').style.display = 'flex';
+        };
+
+        window.procesarCierreTurno = async function() {
+            const fisico = parseFloat(document.getElementById('input-efectivo-fisico').value);
+            if (isNaN(fisico) || fisico < 0) return alert("Ingresa el dinero físico contado.");
+
+            const btn = document.getElementById('btn-procesar-cierre');
+            btn.innerText = "Calculando Cuadre..."; btn.disabled = true;
+            const notas = document.getElementById('input-notas-cierre').value;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/turnos/cerrar`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ turno_id: turnoActualId, efectivo_fisico_contado: fisico, notas_cierre: notas })
+                });
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                const t = data.turno;
+                
+                let msg = `========================\n`;
+                msg += `📋 RESUMEN DE TURNO #${t.id}\n`;
+                msg += `========================\n`;
+                msg += `💰 Base Inicial: $${t.monto_base_apertura}\n`;
+                msg += `💵 Ventas Efectivo: $${t.total_ventas_efectivo}\n`;
+                msg += `📱 Transferencias: $${t.total_ventas_transferencia}\n`;
+                msg += `🔳 QR Bold: $${t.total_ventas_qr}\n`;
+                msg += `------------------------\n`;
+                msg += `📉 Efectivo Esperado: $${t.efectivo_teorico}\n`;
+                msg += `🤚 Efectivo Contado: $${t.efectivo_fisico_contado}\n`;
+                msg += `⚠️ Descuadre: $${t.descuadre}\n`;
+                
+                alert(msg);
+                window.location.reload();
+            } catch (e) {
+                alert("Error al procesar el cierre de caja.");
+                btn.innerText = "Confirmar Cierre"; btn.disabled = false;
+            }
+        };
+
+        async function cargarInventario() {
+            try {
+                const res = await fetch(`${API_BASE}/api/productos`);
+                todosLosProductos = await res.json();
+                renderizarProductos(categoriaActivaActual);
+            } catch (e) {
+                document.getElementById('grid-productos').innerHTML = '<h3 style="color: red; text-align: center;">Error de conexión.</h3>';
+            }
+        }
+
+        function cantidadEnCarritoPorVariante(idVariante) {
+            return carrito
+                .filter(i => Number(i.idVariante) === Number(idVariante))
+                .reduce((acc, i) => acc + i.cantidad, 0);
+        }
+
+        function obtenerInfoStockVariante(idVariante) {
+            for (const prod of todosLosProductos) {
+                const v = (prod.producto_variantes || []).find(item => Number(item.id) === Number(idVariante));
+                if (v) {
+                    return {
+                        controla_inventario: !!prod.controla_inventario,
+                        stock_actual: parseInt(v.stock_actual, 10) || 0,
+                        categoria_id: prod.categoria_id
+                    };
+                }
+            }
+            return { controla_inventario: false, stock_actual: Infinity, categoria_id: null };
+        }
+
+        window.filtrarCategoria = function(categoriaId, boton) {
+            categoriaActivaActual = categoriaId;
+            document.querySelectorAll('.btn-categoria').forEach(btn => btn.classList.remove('activa'));
+            boton.classList.add('activa');
+            renderizarProductos(categoriaId);
+        };
+
+        function renderizarProductos(categoriaId) {
+            const grid = document.getElementById('grid-productos');
+            grid.innerHTML = ''; 
+            
+            let filtrados = todosLosProductos.filter(p => p.categoria_id === categoriaId && p.disponible);
+            filtrados.sort((a, b) => a.nombre_producto.localeCompare(b.nombre_producto));
+
+            if (filtrados.length === 0) return grid.innerHTML = '<h4>No hay productos.</h4>';
+            
+            const obtenerRutaImagen = (nombreImg) => {
+                if (!nombreImg) return 'https://placehold.co/150x100/eeeeee/999999?text=Sin+Foto';
+                if (nombreImg.startsWith('http') || nombreImg.startsWith('img/')) return nombreImg;
+                return `img/${nombreImg}`; 
+            };
+
+            if (categoriaId === 6) { 
+                filtrados.forEach(prod => {
+                    const btn = document.createElement('div');
+                    btn.className = 'card-producto';
+                    btn.onclick = () => abrirModalVariantesMerch(prod);
+                    const imgUrl = obtenerRutaImagen(prod.imagen);
+                    
+                    btn.innerHTML = `
+                        <img src="${imgUrl}" class="img-producto" onerror="this.src='https://placehold.co/150x100/eeeeee/999999?text=Error'">
+                        <div><h4>${prod.nombre_producto}</h4><p style="color: #3498db; font-weight:bold;">Ver opciones</p></div>
+                        <div class="precio"></div>
+                    `;
+                    grid.appendChild(btn);
+                });
+            } else { 
+                filtrados.forEach(prod => {
+                    if (!prod.producto_variantes) return;
+                    const imgUrl = obtenerRutaImagen(prod.imagen);
+                    
+                    prod.producto_variantes.forEach(variante => {
+                        const controlaStock = !!prod.controla_inventario;
+                        const stockReal = parseInt(variante.stock_actual, 10) || 0;
+                        const yaEnTicket = cantidadEnCarritoPorVariante(variante.id);
+                        const disponibleRestante = controlaStock ? Math.max(0, stockReal - yaEnTicket) : Infinity;
+                        const sinStock = controlaStock && disponibleRestante <= 0;
+
+                        const btn = document.createElement('div');
+                        btn.className = `card-producto${sinStock ? ' agotado' : ''}`;
+                        
+                        if (sinStock) {
+                            btn.onclick = () => alert(`⚠️ Sin stock disponible de ${prod.nombre_producto} (${variante.nombre_variante}).`);
+                        } else if (categoriaId === 1 || categoriaId === 2) {
+                            btn.onclick = () => abrirModalPersonalizacion(categoriaId, prod.id, variante.id, prod.nombre_producto, variante.nombre_variante, variante.precio);
+                        } else {
+                            btn.onclick = () => agregarAlCarrito(prod.id, variante.id, prod.nombre_producto, variante.nombre_variante, variante.precio, "");
+                        }
+                        
+                        const badgeHtml = controlaStock
+                            ? `<span class="badge-stock${sinStock ? ' sin-stock' : ''}">${sinStock ? 'Agotado' : `Stock: ${disponibleRestante}`}</span>`
+                            : '';
+
+                        btn.innerHTML = `
+                            ${badgeHtml}
+                            <img src="${imgUrl}" class="img-producto" onerror="this.src='https://placehold.co/150x100/eeeeee/999999?text=Error'">
+                            <div><h4>${prod.nombre_producto}</h4><p>${variante.nombre_variante}</p></div>
+                            <div class="precio">$${variante.precio}</div>
+                        `;
+                        grid.appendChild(btn);
+                    });
+                });
+            }
+        }
+
+        window.abrirModalVariantesMerch = function(prod) {
+            merchTemporal = prod;
+            document.getElementById('modal-merch-nombre').innerText = prod.nombre_producto;
+            const contenedor = document.getElementById('modal-merch-lista-variantes');
+            contenedor.innerHTML = '';
+            
+            prod.producto_variantes.forEach((v, index) => {
+                const controlaStock = !!prod.controla_inventario;
+                const stockReal = parseInt(v.stock_actual, 10) || 0;
+                const restante = controlaStock ? Math.max(0, stockReal - cantidadEnCarritoPorVariante(v.id)) : Infinity;
+                const sinStock = controlaStock && restante <= 0;
+                const checked = (!sinStock && index === 0) ? 'checked' : '';
+                const disabled = sinStock ? 'disabled' : '';
+                const stockTexto = controlaStock ? ` <small style="color:${sinStock ? '#b91c1c' : '#666'};">(${sinStock ? 'Agotado' : `Disp: ${restante}`})</small>` : '';
+
+                contenedor.innerHTML += `
+                    <label style="display: flex; justify-content: space-between; padding: 12px; background: #f8f9fa; border: 1px solid #dcdde1; border-radius: 6px; cursor: ${sinStock ? 'not-allowed' : 'pointer'}; opacity: ${sinStock ? '0.55' : '1'};">
+                        <div>
+                            <input type="radio" name="merchVariante" value="${v.id}" data-nombre="${v.nombre_variante}" data-precio="${v.precio}" ${checked} ${disabled} style="transform: scale(1.2); margin-right: 10px;">
+                            <span style="font-weight: 500;">${v.nombre_variante}${stockTexto}</span>
+                        </div>
+                        <span style="color: #111; font-weight: bold;">$${v.precio}</span>
+                    </label>
+                `;
+            });
+            document.getElementById('modal-variantes-merch').style.display = 'flex';
+        };
+
+        window.cerrarModalMerch = function() {
+            document.getElementById('modal-variantes-merch').style.display = 'none';
+            merchTemporal = null;
+        };
+
+        window.confirmarMerch = function() {
+            const seleccion = document.querySelector('input[name="merchVariante"]:checked');
+            if (!seleccion) return alert("Selecciona una variante disponible");
+            
+            const idVariante = parseInt(seleccion.value);
+            const nombreVar = seleccion.getAttribute('data-nombre');
+            const precio = parseFloat(seleccion.getAttribute('data-precio'));
+
+            if (agregarAlCarrito(merchTemporal.id, idVariante, merchTemporal.nombre_producto, nombreVar, precio, "")) {
+                cerrarModalMerch();
+            }
+        };
+
+        function abrirModalPersonalizacion(categoriaId, idProducto, idVariante, nombreProd, nombreVar, precioBase) {
+            itemTemporal = { idProducto, idVariante, nombreProd, nombreVar, precioBase, categoriaId };
+            document.getElementById('modal-nombre').innerText = `${nombreProd} (${nombreVar})`;
+            document.getElementById('modal-total-calc').innerText = precioBase;
+            document.querySelector('input[name="saborHelado"][value="Vainilla"]').checked = true;
+            document.querySelectorAll('.chk-salsa').forEach(chk => chk.checked = false);
+
+            if (categoriaId === 1) { 
+                document.getElementById('titulo-toppings').innerText = "Toppings (Costo extra)";
+                document.getElementById('titulo-salsas').innerText = "Salsas ($1000 c/u)";
+            } else if (categoriaId === 2) { 
+                document.getElementById('titulo-toppings').innerText = "Toppings (2 Gratis)";
+                document.getElementById('titulo-salsas').innerText = "Salsas (1 Gratis)";
+            }
+
+            document.getElementById('sec-toppings').style.display = 'block'; 
+            document.getElementById('sec-salsas').style.display = 'block';
+            
+            const cont = document.getElementById('modal-lista-toppings'); 
+            cont.innerHTML = '';
+            
+            let toppings = todosLosProductos.filter(p => p.categoria_id === 4 && p.disponible);
+            toppings.sort((a, b) => a.nombre_producto.localeCompare(b.nombre_producto));
+
+            toppings.forEach(top => {
+                if (top.producto_variantes && top.producto_variantes.length > 0) {
+                    cont.innerHTML += `
+                        <label class="check-item">
+                            <input type="checkbox" class="chk-topping" value="${top.nombre_producto}" data-precio="${top.producto_variantes[0].precio}"> 
+                            ${top.nombre_producto} (+${top.producto_variantes[0].precio})
+                        </label>`;
+                }
+            });
+
+            document.querySelectorAll('.chk-topping, .chk-salsa').forEach(chk => { chk.onchange = calcularExtras; });
+            document.getElementById('modal-personalizacion').style.display = 'flex';
+        }
+
+        function calcularExtras() {
+            let extra = 0;
+            if (itemTemporal.categoriaId === 2) { 
+                const tops = document.querySelectorAll('.chk-topping:checked');
+                tops.forEach((chk, i) => { if (i >= 2) extra += parseFloat(chk.getAttribute('data-precio') || 0); });
+            } else if (itemTemporal.categoriaId === 1) { 
+                const tops = document.querySelectorAll('.chk-topping:checked');
+                tops.forEach(chk => { extra += parseFloat(chk.getAttribute('data-precio') || 0); });
+            }
+
+            const salsas = document.querySelectorAll('.chk-salsa:checked');
+            if (itemTemporal.categoriaId === 1) { 
+                extra += salsas.length * 1000;
+            } else if (itemTemporal.categoriaId === 2) { 
+                if (salsas.length > 1) { extra += (salsas.length - 1) * 1000; }
+            }
+
+            const totalFinal = itemTemporal.precioBase + extra;
+            document.getElementById('modal-total-calc').innerText = totalFinal;
+        }
+
+        window.cerrarModal = () => { document.getElementById('modal-personalizacion').style.display = 'none'; itemTemporal = null; };
+
+        window.confirmarPersonalizacion = () => {
+            let notas = [`Base: ${document.querySelector('input[name="saborHelado"]:checked').value}`];
+            if (itemTemporal.categoriaId === 1 || itemTemporal.categoriaId === 2) {
+                const top = Array.from(document.querySelectorAll('.chk-topping:checked')).map(c => c.value);
+                const sal = Array.from(document.querySelectorAll('.chk-salsa:checked')).map(c => c.value);
+                if (top.length) notas.push("Toppings: " + top.join(', '));
+                if (sal.length) notas.push("Salsas: " + sal.join(', '));
+            }
+            const texto = notas.length ? " | " + notas.join(' | ') : "";
+            agregarAlCarrito(itemTemporal.idProducto, itemTemporal.idVariante, itemTemporal.nombreProd, itemTemporal.nombreVar, parseFloat(document.getElementById('modal-total-calc').innerText), texto);
+            cerrarModal();
+        };
+
+        function agregarAlCarrito(idProducto, idVariante, nombreProd, nombreVar, precioFinal, notasExtras, stockOverride = null) {
+            const infoStock = stockOverride || obtenerInfoStockVariante(idVariante);
+            if (infoStock.controla_inventario) {
+                const yaEnTicket = cantidadEnCarritoPorVariante(idVariante);
+                if (yaEnTicket + 1 > infoStock.stock_actual) {
+                    alert(`⚠️ Stock insuficiente para "${nombreProd} (${nombreVar})". Disponible: ${infoStock.stock_actual}.`);
+                    return false;
+                }
+            }
+
+            const notasLimpias = notasExtras ? notasExtras.replace(' | ', '') : '';
+            const idxExistente = carrito.findIndex(item =>
+                !item.isPremio &&
+                Number(item.idVariante) === Number(idVariante) &&
+                (item.notas || '') === notasLimpias
+            );
+
+            if (idxExistente >= 0) {
+                carrito[idxExistente].cantidad += 1;
+            } else {
+                carrito.push({
+                    idProducto,
+                    idVariante,
+                    nombre: nombreProd,
+                    variante: nombreVar,
+                    precio: parseFloat(precioFinal),
+                    cantidad: 1,
+                    notas: notasLimpias
+                });
+            }
+            actualizarTicket();
+            renderizarProductos(categoriaActivaActual);
+            return true;
+        }
+
+        window.cambiarCantidad = (i, d) => {
+            if (d > 0 && !carrito[i].isPremio) {
+                const infoStock = obtenerInfoStockVariante(carrito[i].idVariante);
+                if (infoStock.controla_inventario) {
+                    const yaEnTicket = cantidadEnCarritoPorVariante(carrito[i].idVariante);
+                    if (yaEnTicket + d > infoStock.stock_actual) {
+                        return alert(`⚠️ Stock máximo alcanzado (${infoStock.stock_actual} uds) para ${carrito[i].nombre} (${carrito[i].variante}).`);
+                    }
+                }
+            }
+            carrito[i].cantidad += d;
+            if (carrito[i].cantidad <= 0) carrito.splice(i, 1);
+            actualizarTicket();
+            renderizarProductos(categoriaActivaActual);
+        };
+
+        function actualizarTicket() {
+            const lista = document.getElementById('lista-ticket'); 
+            lista.innerHTML = ''; 
+            let total = 0;
+            carrito.forEach((item, i) => {
+                const sub = item.precio * item.cantidad; 
+                total += sub;
+                lista.innerHTML += `<div class="item-ticket"><div class="item-info"><strong>${item.nombre}</strong><small>${item.notas ? `${item.variante} | ${item.notas}` : item.variante}</small></div><div style="display:flex; flex-direction:column; align-items:flex-end;"><div class="item-controles"><button class="btn-cant" onclick="cambiarCantidad(${i}, -1)">-</button><span style="font-weight: bold; width: 20px; text-align: center;">${item.cantidad}</span><button class="btn-cant" onclick="cambiarCantidad(${i}, 1)">+</button></div><div style="font-weight: bold; margin-top: 5px;">$${sub}</div></div></div>`;
+            });
+            
+            granTotalVenta = total; 
+            document.getElementById('total-monto').innerText = `$${total}`;
+            
+            if (document.getElementById('metodo_pago').value === 'Efectivo') {
+                calcularVueltos();
+            } else if (document.getElementById('metodo_pago').value === 'Mixto') {
+                calcularRestanteMixto();
+            }
+        }
+
+        function togglePagoMixto() {
+            const metodo = document.getElementById('metodo_pago').value;
+            const cajaMixto = document.getElementById('caja-pago-mixto');
+            const divCalculadora = document.getElementById('calculadora-vueltos');
+            
+            if (metodo === 'Mixto') {
+                cajaMixto.style.display = 'block';
+                divCalculadora.style.display = 'none';
+                document.getElementById('monto-efectivo-mixto').value = '';
+                document.getElementById('monto-transferencia-mixto').value = granTotalVenta; 
+            } else if (metodo === 'Efectivo') {
+                cajaMixto.style.display = 'none';
+                divCalculadora.style.display = 'block';
+                calcularVueltos(); 
+            } else {
+                cajaMixto.style.display = 'none';
+                divCalculadora.style.display = 'none';
+            }
+        }
+
+        function calcularRestanteMixto() {
+            const efectivoIngresado = parseFloat(document.getElementById('monto-efectivo-mixto').value) || 0;
+            let restante = granTotalVenta - efectivoIngresado;
+            if (restante < 0) restante = 0; 
+            
+            document.getElementById('monto-transferencia-mixto').value = restante;
+        }
+
+        function calcularVueltos() {
+            const inputMonto = document.getElementById('monto-recibido').value;
+            const textoVueltos = document.getElementById('texto-vueltos');
+
+            if (!inputMonto || inputMonto === '') {
+                textoVueltos.innerText = "$0";
+                textoVueltos.style.color = "#111";
+                return;
+            }
+
+            const recibido = parseFloat(inputMonto);
+            const cambio = recibido - granTotalVenta; 
+
+            if (cambio < 0) {
+                textoVueltos.innerText = "Faltan $" + Math.abs(cambio).toLocaleString('es-CO');
+                textoVueltos.style.color = "#e74c3c"; 
+            } else {
+                textoVueltos.innerText = "$" + cambio.toLocaleString('es-CO');
+                textoVueltos.style.color = "#27ae60"; 
+            }
+        }
+        
+        function limpiarCaja() {
+            carrito = []; actualizarTicket();
+            document.getElementById('observaciones_pedido').value = '';
+            document.getElementById('monto-recibido').value = '';
+            document.getElementById('metodo_pago').value = ''; 
+            document.getElementById('cliente-celular').value = ''; 
+            document.getElementById('info-stickers').style.display = 'none';
+            document.getElementById('contenedor-premios').style.display = 'none';
+            
+            document.getElementById('monto-efectivo-mixto').value = '';
+            document.getElementById('monto-transferencia-mixto').value = '';
+            
+            togglePagoMixto(); 
+            renderizarProductos(categoriaActivaActual);
+        }
+
+        // --- PROCESAR VENTA (CON MODO OFFLINE, VALIDACIÓN DE STOCK, PAGOS MIXTOS Y PREMIOS) ---
+        window.procesarVenta = async () => {
+            if (!carrito.length) return alert("Ticket vacío.");
+            
+            let metodo = document.getElementById('metodo_pago').value;
+            if (!metodo && granTotalVenta === 0) metodo = "Efectivo"; 
+            if (!metodo) return alert("⚠️ Selecciona el método de pago.");
+            
+            let pagoEfectivo = 0;
+            let pagoTransferencia = 0;
+            
+            if (metodo === 'Efectivo') {
+                pagoEfectivo = granTotalVenta;
+            } else if (metodo === 'Transferencia' || metodo === 'QR') {
+                pagoTransferencia = granTotalVenta;
+            } else if (metodo === 'Mixto') {
+                pagoEfectivo = parseFloat(document.getElementById('monto-efectivo-mixto').value) || 0;
+                pagoTransferencia = parseFloat(document.getElementById('monto-transferencia-mixto').value) || 0;
+                
+                if (pagoEfectivo + pagoTransferencia !== granTotalVenta) {
+                    return alert("⚠️ La suma de efectivo y transferencia no coincide con el total de la venta.");
+                }
+            }
+
+            const celularCliente = document.getElementById('cliente-celular').value.trim();
+            const detallesBackend = carrito.map(i => { return { variante_id: i.idVariante, cantidad: i.cantidad, subtotal: i.precio * i.cantidad, nombre: i.nombre, variante: i.variante, notas: i.notas }; });
+            const premiosCanjeados = carrito.filter(i => i.isPremio).map(i => ({ premio_id: i.premio_id, costo_stickers: i.costo_stickers }));
+            
+            const pedido_data = { 
+                turno_id: turnoActualId, 
+                total: granTotalVenta, 
+                metodo_pago: metodo, 
+                pago_efectivo: pagoEfectivo,
+                pago_transferencia: pagoTransferencia,
+                observaciones: document.getElementById('observaciones_pedido').value, 
+                detalles: detallesBackend,
+                celular_cliente: celularCliente,
+                premios_canjeados: premiosCanjeados 
+            };
+            
+            if (navigator.onLine) {
+                try {
+                    const btn = document.getElementById('btn-cobrar');
+                    btn.innerText = "Procesando..."; btn.disabled = true;
+
+                    const res = await fetch(`${API_BASE}/api/pedidos`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(pedido_data)
+                    });
+
+                    const data = await res.json().catch(() => ({}));
+
+                    if (!res.ok) {
+                        if (res.status === 409 || res.status === 400) {
+                            alert(`⚠️ ${data.error || 'No se pudo procesar la venta.'}`);
+                            await cargarInventario();
+                            return;
+                        }
+                        throw new Error(data.error || "Fallo en el servidor");
+                    }
+                    
+                    imprimirTicket(carrito, granTotalVenta, metodo, data.pedido_id);
+                    limpiarCaja();
+                    await cargarInventario();
+                    
+                } catch (error) {
+                    guardarVentaOffline(pedido_data);
+                    imprimirTicket(carrito, granTotalVenta, metodo, "OFFLINE");
+                    limpiarCaja();
+                } finally {
+                    document.getElementById('btn-cobrar').innerText = "Cobrar Venta";
+                    document.getElementById('btn-cobrar').disabled = false;
+                }
+            } else {
+                guardarVentaOffline(pedido_data);
+                imprimirTicket(carrito, granTotalVenta, metodo, "OFFLINE");
+                limpiarCaja();
+            }
+        };       
+
+        // --- HISTORIAL DE CAJA: CONSULTA, EDICIÓN, ELIMINACIÓN E IMPRESIÓN DE FACTURA ---
+        window.abrirModalHistorial = function() {
+            document.getElementById('modal-historial').style.display = 'flex';
+            const inp = document.getElementById('buscar-pedido-historial');
+            if (inp) inp.value = '';
+            cargarHistorialCaja();
+        };
+        window.cerrarModalHistorial = function() { document.getElementById('modal-historial').style.display = 'none'; };
+
+        window.limpiarFiltroHistorial = function() {
+            const inp = document.getElementById('buscar-pedido-historial');
+            if (inp) inp.value = '';
+            renderizarHistorialFiltrado();
+        };
+
+        window.renderizarHistorialFiltrado = function() {
+            const contenedor = document.getElementById('contenido-historial');
+            const consulta = (document.getElementById('buscar-pedido-historial')?.value || '').trim().toLowerCase().replace(/^#/, '');
+
+            if (!Array.isArray(historialVentasHoy) || historialVentasHoy.length === 0) {
+                contenedor.innerHTML = '<p style="text-align: center; color: #7f8c8d;">No hay ventas registradas hoy.</p>';
+                return;
+            }
+
+            const filtrados = !consulta
+                ? historialVentasHoy
+                : historialVentasHoy.filter(p => {
+                    const idMatch = String(p.pedido_id || '').toLowerCase().includes(consulta);
+                    const obsMatch = (p.observaciones || '').toLowerCase().includes(consulta);
+                    const detMatch = (p.detalles || []).some(d =>
+                        (d.nombre || '').toLowerCase().includes(consulta) ||
+                        (d.variante || '').toLowerCase().includes(consulta) ||
+                        (d.notas || '').toLowerCase().includes(consulta)
+                    );
+                    return idMatch || obsMatch || detMatch;
+                });
+
+            if (filtrados.length === 0) {
+                contenedor.innerHTML = `<p style="text-align: center; color: #7f8c8d;">No se encontraron pedidos que coincidan con "${consulta}".</p>`;
+                return;
+            }
+
+            let html = '';
+            filtrados.forEach(p => {
+                const colorEstado = p.estado === 'Completado' ? '#27ae60' : '#f39c12';
+                const obsHtml = p.observaciones
+                    ? `<div class="caja-observaciones-pedido"><strong>📝 Observaciones del pedido:</strong> ${p.observaciones}</div>`
+                    : '';
+
+                let detallesHtml = '';
+                (p.detalles || []).forEach(d => {
+                    const notaHtml = d.notas ? `<span class="nota-item-historial">✏️ Nota: ${d.notas}</span>` : '';
+                    const invBadge = (d.categoria_id === 6 || d.categoria_id === 7 || d.controla_inventario)
+                        ? `<span class="badge-inv-item">Stock</span>`
+                        : '';
+                    detallesHtml += `
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 14px; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dashed #ececec;">
+                            <span>
+                                <strong>${d.cantidad}x</strong> ${d.nombre}
+                                ${d.variante ? `<small style="color: #7f8c8d;">(${d.variante})</small>` : ''}
+                                ${invBadge}
+                                ${notaHtml}
+                            </span>
+                            <strong>$${Number(d.subtotal || 0).toLocaleString('es-CO')}</strong>
+                        </div>
+                    `;
+                });
+
+                html += `
+                    <div style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px; flex-wrap: wrap;">
+                            <strong style="font-size: 16px;">Pedido #${p.pedido_id} <span style="color: #7f8c8d; font-weight: normal; font-size: 14px;">(${p.hora})</span></strong>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                <span style="background: ${colorEstado}; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${p.estado}</span>
+                                <button type="button" class="btn-editar-pedido" onclick="abrirModalEditarPedido(${p.pedido_id})">✏️ Editar</button>
+                                <button type="button" class="btn-eliminar-pedido" onclick="eliminarPedidoHistorial(${p.pedido_id})">🗑️ Eliminar</button>
+                                <button type="button" class="btn-imprimir-factura" onclick="imprimirFacturaPedido(${p.pedido_id})">🖨️ Factura</button>
+                            </div>
+                        </div>
+                        ${obsHtml}
+                        <div style="margin-bottom: 10px;">${detallesHtml}</div>
+                        <div style="display: flex; justify-content: space-between; border-top: 1px dashed #ccc; padding-top: 10px; font-size: 15px;">
+                            <span style="color: #7f8c8d;">Pago: ${p.metodo_pago}</span>
+                            <strong style="font-size: 16px;">Total: $${Number(p.total || 0).toLocaleString('es-CO')}</strong>
+                        </div>
+                    </div>
+                `;
+            });
+            contenedor.innerHTML = html;
+        };
+
+        async function cargarHistorialCaja() {
+            const contenedor = document.getElementById('contenido-historial');
+            contenedor.innerHTML = '<p style="text-align: center;">Cargando ventas...</p>';
+            try {
+                const res = await fetch(`${API_BASE}/api/pedidos/historial-caja-hoy`);
+                historialVentasHoy = await res.json();
+                renderizarHistorialFiltrado();
+            } catch (error) {
+                contenedor.innerHTML = '<p style="text-align: center; color: red;">Error al cargar el historial.</p>';
+            }
+        }
+
+        function poblarSelectProductosEdicion() {
+            const sel = document.getElementById('select-producto-edicion');
+            if (!sel) return;
+            sel.innerHTML = '';
+
+            const opciones = [];
+            todosLosProductos.forEach(prod => {
+                if (!prod.disponible || !Array.isArray(prod.producto_variantes)) return;
+                prod.producto_variantes.forEach(v => {
+                    const catTag = prod.categoria_id === 6 ? ' [K-Merch]' : (prod.categoria_id === 7 ? ' [Conveniencia]' : '');
+                    const stockTag = prod.controla_inventario ? ` — Stock: ${v.stock_actual}` : '';
+                    opciones.push({
+                        variante_id: v.id,
+                        nombre: prod.nombre_producto,
+                        variante: v.nombre_variante,
+                        precio: Number(v.precio) || 0,
+                        categoria_id: prod.categoria_id,
+                        controla_inventario: !!prod.controla_inventario,
+                        etiqueta: `${prod.nombre_producto} (${v.nombre_variante})${catTag} — $${Number(v.precio || 0).toLocaleString('es-CO')}${stockTag}`
+                    });
+                });
+            });
+
+            opciones.sort((a, b) => a.etiqueta.localeCompare(b.etiqueta));
+            opciones.forEach(op => {
+                const opt = document.createElement('option');
+                opt.value = op.variante_id;
+                opt.textContent = op.etiqueta;
+                opt.dataset.nombre = op.nombre;
+                opt.dataset.variante = op.variante;
+                opt.dataset.precio = op.precio;
+                opt.dataset.categoriaId = op.categoria_id ?? '';
+                opt.dataset.controlaInventario = op.controla_inventario ? '1' : '0';
+                sel.appendChild(opt);
+            });
+        }
+
+        window.abrirModalEditarPedido = async function(pedidoId) {
+            if (!Array.isArray(todosLosProductos) || todosLosProductos.length === 0) {
+                await cargarInventario();
+            }
+            const pedido = historialVentasHoy.find(p => Number(p.pedido_id) === Number(pedidoId));
+            if (!pedido) return alert("⚠️ No se encontró el pedido para editar.");
+
+            document.getElementById('editar-pedido-id').value = pedido.pedido_id;
+            document.getElementById('titulo-editar-pedido').innerText = `✏️ Editar Pedido #${pedido.pedido_id}`;
+            document.getElementById('editar-metodo-pago').value = pedido.metodo_pago || 'Efectivo';
+            document.getElementById('editar-observaciones-pedido').value = pedido.observaciones || '';
+
+            itemsEdicionPedido = (pedido.detalles || []).map(d => {
+                const cant = Number(d.cantidad) || 1;
+                const sub = Number(d.subtotal) || 0;
+                const unit = cant > 0 ? Math.round(sub / cant) : sub;
+                return {
+                    variante_id: d.variante_id,
+                    nombre: d.nombre || 'Producto',
+                    variante: d.variante || '',
+                    precio_unitario: unit,
+                    cantidad: cant,
+                    notas: d.notas || '',
+                    categoria_id: d.categoria_id ?? null,
+                    controla_inventario: !!d.controla_inventario
+                };
+            });
+
+            poblarSelectProductosEdicion();
+            renderizarItemsEdicionPedido();
+            document.getElementById('modal-editar-pedido').style.display = 'flex';
+        };
+
+        window.cerrarModalEditarPedido = function() {
+            document.getElementById('modal-editar-pedido').style.display = 'none';
+            itemsEdicionPedido = [];
+        };
+
+        function renderizarItemsEdicionPedido() {
+            const cont = document.getElementById('lista-items-editar-pedido');
+            if (!cont) return;
+
+            if (itemsEdicionPedido.length === 0) {
+                cont.innerHTML = '<p style="color:#888; font-size:13px; margin:6px 0;">Sin productos en el pedido.</p>';
+                document.getElementById('editar-total-pedido').innerText = '$0';
+                return;
+            }
+
+            let total = 0;
+            cont.innerHTML = '';
+            itemsEdicionPedido.forEach((item, idx) => {
+                const sub = (Number(item.precio_unitario) || 0) * (Number(item.cantidad) || 0);
+                total += sub;
+                const invTag = (item.categoria_id === 6 || item.categoria_id === 7 || item.controla_inventario)
+                    ? `<span class="badge-inv-item">Stock</span>`
+                    : '';
+
+                cont.innerHTML += `
+                    <div class="fila-editar-item">
+                        <div>
+                            <strong>${item.nombre}</strong>
+                            ${item.variante ? `<small style="color:#666;">(${item.variante})</small>` : ''}
+                            ${invTag}
+                            <small style="display:block; color:#666;">$${Number(item.precio_unitario || 0).toLocaleString('es-CO')} c/u${item.notas ? ' • ' + item.notas : ''}</small>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" class="btn-cant" onclick="cambiarCantidadEdicion(${idx}, -1)">-</button>
+                            <span style="font-weight:bold; min-width:20px; text-align:center;">${item.cantidad}</span>
+                            <button type="button" class="btn-cant" onclick="cambiarCantidadEdicion(${idx}, 1)">+</button>
+                            <span style="font-weight:bold; min-width:65px; text-align:right;">$${sub.toLocaleString('es-CO')}</span>
+                            <button type="button" onclick="quitarItemEdicion(${idx})" style="background:#e74c3c; color:#fff; border:none; border-radius:4px; padding:4px 8px; cursor:pointer; font-size:11px; font-weight:bold;">✕</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('editar-total-pedido').innerText = `$${total.toLocaleString('es-CO')}`;
+        }
+
+        window.cambiarCantidadEdicion = function(idx, delta) {
+            const item = itemsEdicionPedido[idx];
+            if (!item) return;
+            const nuevaCant = (Number(item.cantidad) || 0) + delta;
+            if (nuevaCant <= 0) {
+                itemsEdicionPedido.splice(idx, 1);
+            } else {
+                item.cantidad = nuevaCant;
+            }
+            renderizarItemsEdicionPedido();
+        };
+
+        window.quitarItemEdicion = function(idx) {
+            itemsEdicionPedido.splice(idx, 1);
+            renderizarItemsEdicionPedido();
+        };
+
+        window.agregarItemEdicionPedido = function() {
+            const sel = document.getElementById('select-producto-edicion');
+            if (!sel || !sel.value) return;
+            const opt = sel.options[sel.selectedIndex];
+            const varId = parseInt(sel.value, 10);
+            const precioUnit = parseFloat(opt.dataset.precio) || 0;
+
+            const existente = itemsEdicionPedido.find(i => Number(i.variante_id) === varId && !(i.notas || ''));
+            if (existente) {
+                existente.cantidad += 1;
+            } else {
+                itemsEdicionPedido.push({
+                    variante_id: varId,
+                    nombre: opt.dataset.nombre || 'Producto',
+                    variante: opt.dataset.variante || '',
+                    precio_unitario: precioUnit,
+                    cantidad: 1,
+                    notas: '',
+                    categoria_id: opt.dataset.categoriaId ? parseInt(opt.dataset.categoriaId, 10) : null,
+                    controla_inventario: opt.dataset.controlaInventario === '1'
+                });
+            }
+            renderizarItemsEdicionPedido();
+        };
+
+        window.guardarEdicionPedido = async function() {
+            const pedidoId = parseInt(document.getElementById('editar-pedido-id').value, 10);
+            if (!pedidoId) return;
+            if (itemsEdicionPedido.length === 0) {
+                return alert("⚠️ El pedido debe tener al menos un producto.");
+            }
+
+            const btn = document.getElementById('btn-guardar-edicion-pedido');
+            btn.disabled = true;
+            btn.innerText = "Guardando...";
+
+            const payload = {
+                metodo_pago: document.getElementById('editar-metodo-pago').value,
+                observaciones: document.getElementById('editar-observaciones-pedido').value.trim(),
+                detalles: itemsEdicionPedido.map(i => ({
+                    variante_id: i.variante_id,
+                    cantidad: Number(i.cantidad) || 1,
+                    subtotal: (Number(i.precio_unitario) || 0) * (Number(i.cantidad) || 1),
+                    notas: i.notas || ''
+                }))
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/api/pedidos/${pedidoId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "No se pudo actualizar el pedido");
+
+                cerrarModalEditarPedido();
+                await Promise.all([cargarHistorialCaja(), cargarInventario()]);
+                alert(`✅ Pedido #${pedidoId} actualizado e inventario sincronizado.`);
+            } catch (error) {
+                alert(`⚠️ ${error.message || "Error al editar el pedido."}`);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Guardar Cambios";
+            }
+        };
+
+        window.eliminarPedidoHistorial = async function(pedidoId) {
+            if (!confirm(`¿Eliminar el Pedido #${pedidoId}? Si incluye productos de K-Merch, Tienda de Conveniencia o con control de stock, se devolverán al inventario.`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/pedidos/${pedidoId}`, {
+                    method: 'DELETE'
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "No se pudo eliminar el pedido");
+
+                await Promise.all([cargarHistorialCaja(), cargarInventario()]);
+                alert(`🗑️ ${data.mensaje || `Pedido #${pedidoId} eliminado e inventario actualizado.`}`);
+            } catch (error) {
+                alert(`⚠️ ${error.message || "Error al eliminar el pedido."}`);
+            }
+        };
+
+        window.imprimirFacturaPedido = function(pedidoId) {
+            const pedido = historialVentasHoy.find(p => Number(p.pedido_id) === Number(pedidoId));
+            if (!pedido) return alert("⚠️ No se encontró el detalle del pedido para imprimir.");
+
+            const ventana = window.open('', '_blank', 'width=400,height=650');
+            if (!ventana) {
+                return alert("⚠️ Chrome bloqueó la factura. Por favor, permite las ventanas emergentes en la barra de direcciones.");
+            }
+
+            const fmtMoney = (n) => Number(n || 0).toLocaleString('es-CO');
+            let filasHtml = '';
+            (pedido.detalles || []).forEach(d => {
+                const cant = Number(d.cantidad) || 1;
+                const sub = Number(d.subtotal) || 0;
+                const unit = cant > 0 ? Math.round(sub / cant) : sub;
+                filasHtml += `
+                    <tr>
+                        <td colspan="2" class="bold" style="font-size: 14px;">${cant}x ${d.nombre || 'Producto'}</td>
+                    </tr>
+                    <tr>
+                        <td class="desc-producto">
+                            ${d.variante ? d.variante + '<br>' : ''}
+                            <small>V. Unit: $${fmtMoney(unit)}</small>
+                            ${d.notas ? `<br><small>Nota: ${d.notas}</small>` : ''}
+                        </td>
+                        <td class="col-precio">$${fmtMoney(sub)}</td>
+                    </tr>
+                `;
+            });
+
+            const obsBlock = pedido.observaciones
+                ? `<div class="line"></div><div style="font-size: 12px; font-weight: bold;">Observaciones: ${pedido.observaciones}</div>`
+                : '';
+
+            const html = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Factura #${pedido.pedido_id}</title>
+                    <style>
+                        @page { margin: 0; }
+                        body { font-family: 'Courier New', Courier, monospace; width: 65mm; margin: 0 auto; padding: 2mm 5mm 2mm 0; font-size: 12px; color: #000; }
+                        .center { text-align: center; }
+                        .bold { font-weight: bold; }
+                        .line { border-bottom: 1px dashed #000; margin: 6px 0; }
+                        table { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: fixed; }
+                        td { padding: 2px 0; vertical-align: top; word-wrap: break-word; }
+                        .logo-ticket { width: 130px; display: block; margin: 0 auto 4px auto; filter: grayscale(100%) contrast(200%); }
+                        .desc-producto { padding-left: 5px; font-size: 12px; font-weight: bold; }
+                        .col-precio { text-align: right; width: 32%; white-space: nowrap; font-weight: bold; padding-right: 5px; }
+                        .right { text-align: right; }
+                    </style>
+                </head>
+                <body>
+                    <img src="${API_BASE}/img/logo-seori.png" class="logo-ticket" onerror="this.style.display='none'">
+                    <div class="center bold" style="font-size: 14px;">SEORI KOREAN ICE</div>
+                    <div class="center">Caucasia, Antioquia</div>
+                    <div class="line"></div>
+                    <div class="center bold" style="font-size: 16px;">FACTURA / PEDIDO #${pedido.pedido_id}</div>
+                    <div class="line"></div>
+                    <div style="margin-bottom: 6px; font-size: 12px;">
+                        <div><strong>Hora:</strong> ${pedido.hora || '-'}</div>
+                        <div><strong>Estado:</strong> ${pedido.estado || '-'}</div>
+                        <div><strong>Pago:</strong> ${pedido.metodo_pago || '-'}</div>
+                    </div>
+                    <div class="line"></div>
+                    <table>${filasHtml}</table>
+                    ${obsBlock}
+                    <div class="line"></div>
+                    <div class="bold right" style="font-size: 16px; padding-right: 5px;">TOTAL: $${fmtMoney(pedido.total)}</div>
+                    <div class="center" style="margin-top: 16px; font-size: 12px; font-weight: bold;">¡Gracias por tu compra!</div>
+                    <script>window.onload = function() { window.print(); window.close(); }<\/script>
+                </body>
+                </html>
+            `;
+
+            ventana.document.write(html);
+            ventana.document.close();
+        };
+
+        function imprimirTicket(carritoAImprimir, totalPagar, metodoPago, numeroPedido) {
+            const ventana = window.open('', '_blank', 'width=400,height=600');
+            if (!ventana) return alert("⚠️ Chrome bloqueó el ticket. Por favor, mira arriba a la derecha en la barra de direcciones y permite las ventanas emergentes.");
+
+            let html = `<!DOCTYPE html><html><head><title>Ticket Seori</title><style>@page { margin: 0; } body { font-family: 'Courier New', Courier, monospace; width: 65mm; margin: 0 auto; padding: 2mm 5mm 2mm 0; font-size: 13px; color: #000; } .center { text-align: center; } .bold { font-weight: bold; } .line { border-bottom: 1px dashed #000; margin: 5px 0; } table { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; } td { padding: 2px 0; vertical-align: top; word-wrap: break-word; } .logo-ticket { width: 140px; display: block; margin: 0 auto 5px auto; filter: grayscale(100%) contrast(200%); } .desc-producto { padding-left: 5px; font-size: 13px; font-weight: bold; } .col-precio { text-align: right; width: 30%; white-space: nowrap; font-weight: bold; padding-right: 5px; } .right { text-align: right; }</style></head><body><img src="${API_BASE}/img/logo-seori.png" class="logo-ticket"><div class="center">Caucasia, Antioquia</div><div class="center">------------------------</div><div class="center bold" style="font-size: 17px;">PEDIDO #${numeroPedido}</div><div class="center">------------------------</div><div style="margin-bottom: 10px; font-weight: bold;">Fecha: ${new Date().toLocaleString()}</div><table>`;
+            carritoAImprimir.forEach(item => { html += `<tr><td colspan="2" class="bold" style="font-size: 15px;">${item.cantidad}x ${item.nombre}</td></tr><tr><td class="desc-producto">${item.variante} ${item.notas ? '<br>(' + item.notas + ')' : ''}</td><td class="col-precio">$${item.precio * item.cantidad}</td></tr>`; });
+            html += `</table><div class="line"></div><div class="bold right" style="font-size: 17px; padding-right: 5px;">TOTAL: $${totalPagar}</div><div class="right" style="font-size: 13px; font-weight: bold; margin-top: 5px; padding-right: 5px;">Pago: ${metodoPago}</div><div class="center" style="margin-top: 20px; font-size: 14px; font-weight: bold;">¡Gracias por tu compra!</div><script>window.onload = function() { window.print(); window.close(); }<\/script></body></html>`;
+
+            ventana.document.write(html); ventana.document.close();
+        }
+
+        let codigoEscaneado = ''; let timerLector = null;
+        document.addEventListener('keypress', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'Enter') {
+                if (codigoEscaneado.length > 3) procesarCodigoBarras(codigoEscaneado);
+                codigoEscaneado = ''; clearTimeout(timerLector);
+            } else {
+                codigoEscaneado += e.key; clearTimeout(timerLector);
+                timerLector = setTimeout(() => { codigoEscaneado = ''; }, 50); 
+            }
+        });
+
+        async function procesarCodigoBarras(codigo) {
+            try {
+                const res = await fetch(`${API_BASE}/api/productos/codigo/${encodeURIComponent(codigo)}`);
+                if (!res.ok) {
+                    alert(`⚠️ Código no encontrado en inventario: ${codigo}`);
+                    return;
+                }
+                const data = await res.json();
+
+                if (data.productos.categoria_id === 1 || data.productos.categoria_id === 2) {
+                    abrirModalPersonalizacion(data.productos.categoria_id, data.productos.id, data.id, data.productos.nombre_producto, data.nombre_variante, data.precio);
+                } else {
+                    const agregado = agregarAlCarrito(
+                        data.productos.id,
+                        data.id,
+                        data.productos.nombre_producto,
+                        data.nombre_variante,
+                        data.precio,
+                        "",
+                        {
+                            controla_inventario: !!data.productos.controla_inventario,
+                            stock_actual: parseInt(data.stock_actual, 10) || 0
+                        }
+                    );
+                    if (agregado) {
+                        const audio = new Audio('https://actions.google.com/sounds/v1/ui/beep_short.ogg');
+                        audio.volume = 0.3; audio.play().catch(e => console.log("Audio omitido"));
+                    }
+                }
+            } catch (error) { console.error("Error al escanear código:", error); }
+        }
+
+        // --- MAGIA DE LA LUPA: Buscar y mostrar premios + ALERTA CUMPLEAÑOS ---
+        window.buscarPremiosCliente = async function() {
+            const celular = document.getElementById('cliente-celular').value.trim();
+            const btn = document.getElementById('btn-buscar-cliente');
+            const infoStickers = document.getElementById('info-stickers');
+            const contenedorPremios = document.getElementById('contenedor-premios');
+
+            if (celular.length < 10) return alert("⚠️ Digita un celular válido de 10 números.");
+
+            btn.innerText = "⏳"; btn.disabled = true;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/clientes/${celular}/premios-disponibles`);
+                const data = await res.json();
+
+                fetch(`${API_BASE}/api/clientes/${celular}/perfil`)
+                    .then(r => r.json())
+                    .then(perfil => {
+                        if (perfil.existe && perfil.fecha_nacimiento) {
+                            const hoy = new Date();
+                            const mesHoy = hoy.getMonth() + 1;
+                            const diaHoy = hoy.getDate();
+
+                            const fechaParseada = new Date(perfil.fecha_nacimiento);
+                            const mesCumple = fechaParseada.getUTCMonth() + 1; 
+                            const diaCumple = fechaParseada.getUTCDate();
+
+                            if (mesHoy === mesCumple && diaHoy === diaCumple) {
+                                const nombreCli = perfil.nombre || "Cliente";
+                                document.getElementById('cumple-nombre').innerText = nombreCli.toUpperCase();
+                                document.getElementById('cumple-celular').innerText = celular;
+                                
+                                const mensajeWA = encodeURIComponent(`¡Hola ${nombreCli}! 🎉 Desde Seori Korean Ice queremos desearte un muy feliz cumpleaños. 🍧 Ven a visitarnos hoy para celebrar tu día.`);
+                                document.getElementById('btn-wa-cumple').href = `https://wa.me/57${celular}?text=${mensajeWA}`;
+                                
+                                document.getElementById('modal-cumple').style.display = 'flex';
+                            }
+                        }
+                    })
+                    .catch(e => console.log("Verificación de cumpleaños omitida"));
+
+                infoStickers.innerText = `⭐ ${data.stickers} stickers`;
+                infoStickers.style.display = 'block';
+                contenedorPremios.innerHTML = '';
+                
+                if (data.premios && data.premios.length > 0) {
+                    data.premios.forEach(premio => {
+                        const btnPremio = document.createElement('button');
+                        btnPremio.className = 'btn-premio';
+                        btnPremio.innerText = `🎁 Canjear: ${premio.nombre_premio} (-${premio.costo_stickers} pts)`;
+                        btnPremio.onclick = () => aplicarPremioAlTicket(premio);
+                        contenedorPremios.appendChild(btnPremio);
+                    });
+                    contenedorPremios.style.display = 'block';
+                } else {
+                    contenedorPremios.style.display = 'none';
+                    if (data.stickers === 0) alert("Cliente nuevo o con 0 puntos.");
+                    else alert(`Tiene ${data.stickers} puntos, pero aún no le alcanzan para ningún premio.`);
+                }
+            } catch (e) {
+                alert("Error al consultar la base de datos.");
+            } finally {
+                btn.innerText = "🔍"; btn.disabled = false;
+            }
+        };
+
+        window.aplicarPremioAlTicket = function(premio) {
+            carrito.push({
+                idProducto: null, 
+                idVariante: premio.variante_id_referencia, 
+                nombre: "🎁 PREMIO FIDELIZACIÓN", 
+                variante: premio.nombre_premio, 
+                precio: 0,
+                cantidad: 1, 
+                notas: `Costo: ${premio.costo_stickers} puntos`,
+                isPremio: true,
+                premio_id: premio.id,
+                costo_stickers: premio.costo_stickers
+            });
+            actualizarTicket();
+            document.getElementById('contenedor-premios').style.display = 'none'; 
+        };
+
+        window.abrirModalListaCumples = async function() {
+            const modal = document.getElementById('modal-lista-cumples');
+            const contenedor = document.getElementById('contenido-lista-cumples');
+            
+            modal.style.display = 'flex';
+            contenedor.innerHTML = '<p style="text-align: center; color: #555;">⏳ Buscando cumpleañeros de hoy en la base de datos...</p>';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/clientes/todos`); 
+                
+                if (!res.ok) {
+                    contenedor.innerHTML = '<p style="text-align: center; color: red;">Error al consultar la base de datos.</p>';
+                    return;
+                }
+                
+                const clientes = await res.json();
+                const hoy = new Date();
+                const mesHoy = hoy.getMonth() + 1;
+                const diaHoy = hoy.getDate();
+                
+                let cumpleaneros = clientes.filter(c => {
+                    if (!c.fecha_nacimiento) return false;
+                    const fechaParseada = new Date(c.fecha_nacimiento);
+                    const mesCumple = fechaParseada.getUTCMonth() + 1; 
+                    const diaCumple = fechaParseada.getUTCDate();
+                    return mesCumple === mesHoy && diaCumple === diaHoy;
+                });
+
+                if (cumpleaneros.length === 0) {
+                    contenedor.innerHTML = '<div style="text-align: center; padding: 30px;"><div style="font-size: 40px; margin-bottom: 10px;">📅</div><p style="color: #666; font-weight: bold;">Ningún cliente registrado cumple años hoy.</p></div>';
+                    return;
+                }
+
+                let html = '';
+                cumpleaneros.forEach(c => {
+                    const nombreCli = c.nombre || "Cliente Sin Nombre";
+                    const mensajeWA = encodeURIComponent(`¡Hola ${nombreCli}! 🎉 Desde Seori Korean Ice queremos desearte un muy feliz cumpleaños. 🍧 Ven a visitarnos hoy para celebrar tu día.`);
+                    
+                    html += `
+                        <div style="display: flex; justify-content: space-between; align-items: center; background: #fff3cd; border: 1px solid #ffeeba; padding: 12px 15px; border-radius: 8px; margin-bottom: 10px;">
+                            <div>
+                                <strong style="color: #856404; font-size: 16px; display: block;">${nombreCli.toUpperCase()}</strong>
+                                <span style="color: #666; font-size: 13px;">📱 ${c.celular}</span>
+                            </div>
+                            <a href="https://wa.me/57${c.celular}?text=${mensajeWA}" target="_blank" style="background: #25D366; color: white; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; transition: 0.2s;">
+                                📲 Felicitar
+                            </a>
+                        </div>
+                    `;
+                });
+                contenedor.innerHTML = html;
+
+            } catch (error) {
+                contenedor.innerHTML = `
+                    <div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; text-align: center; font-size: 14px;">
+                        ⚠️ <strong>Error de conexión</strong><br><br>
+                        No se pudo consultar la lista de cumpleañeros en este momento.
+                    </div>
+                `;
+            }
+        };
+        
+        iniciarSistema();
+    </script>
+</body>
+</html>
