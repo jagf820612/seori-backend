@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Seori - Gestión de Inventario</title>
+    <!-- SheetJS para exportar Excel (.xlsx) real -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         * { box-sizing: border-box; }
         body { background-color: #f8f9fa; font-family: 'Segoe UI', sans-serif; padding: 30px; color: #111111; margin: 0; }
@@ -15,13 +17,41 @@
             border-bottom: 2px solid #111111;
             padding-bottom: 15px;
             max-width: 1200px;
-            margin: 0 auto 25px auto;
+            margin: 0 auto 20px auto;
         }
         .header-container h1 { margin: 0; color: #111111; font-size: 24px; }
         .logo-pequeno { height: 35px; width: auto; object-fit: contain; }
 
+        /* PESTAÑAS */
+        .tabs-container {
+            display: flex;
+            gap: 10px;
+            max-width: 1200px;
+            margin: 0 auto 20px auto;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 10px 18px;
+            background: #ffffff;
+            color: #333333;
+            border: 1px solid #d0d0d0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover { background: #f1f2f6; }
+        .tab-btn.activo {
+            background: #111111;
+            color: #ffffff;
+            border-color: #111111;
+        }
+        .tab-contenido { display: none; }
+        .tab-contenido.activo { display: block; }
+
         /* PANEL DE CARGA MASIVA */
-        .panel-carga { background: white; border-radius: 8px; padding: 20px; border-top: 4px solid #27ae60; box-shadow: 0 4px 12px rgba(0,0,0,0.03); max-width: 1200px; margin: 0 auto 20px auto; display: flex; align-items: center; justify-content: space-between; border-left: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0; border-bottom: 1px solid #e0e0e0; }
+        .panel-carga { background: white; border-radius: 8px; padding: 20px; border-top: 4px solid #27ae60; box-shadow: 0 4px 12px rgba(0,0,0,0.03); max-width: 1200px; margin: 0 auto 20px auto; display: flex; align-items: center; justify-content: space-between; border-left: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0; border-bottom: 1px solid #e0e0e0; gap: 15px; flex-wrap: wrap; }
         .btn-cargar { background: #27ae60; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; transition: background 0.2s; }
         .btn-cargar:hover { background: #219653; }
         #input-csv { display: none; }
@@ -36,9 +66,76 @@
         }
         
         .panel-form { background: white; padding: 20px; border-radius: 8px; width: 35%; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; border-top: 4px solid #111111; }
-        .grupo-input { margin-bottom: 15px; }
+        .panel-completo { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; border-top: 4px solid #111111; overflow-x: auto; }
+        .grupo-input { margin-bottom: 15px; position: relative; }
         label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px; color: #555555; }
         input[type="text"], input[type="number"], select { width: 100%; padding: 10px; border: 1px solid #dcdde1; border-radius: 6px; box-sizing: border-box; font-size: 14px; background: white; }
+
+        /* AUTOCOMPLETE */
+        .input-con-limpiar { position: relative; display: flex; align-items: center; }
+        .input-con-limpiar input { padding-right: 34px; }
+        .btn-limpiar-input {
+            display: none;
+            position: absolute;
+            right: 8px;
+            background: #e5e7eb;
+            color: #374151;
+            border: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 12px;
+            line-height: 1;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-limpiar-input:hover { background: #d1d5db; color: #111; }
+        .autocomplete-lista {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #111111;
+            border-radius: 8px;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 60;
+        }
+        .autocomplete-item {
+            padding: 10px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f2f6;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .autocomplete-item:last-child { border-bottom: none; }
+        .autocomplete-item:hover, .autocomplete-item.activo {
+            background: #f3f4f6;
+        }
+        .autocomplete-titulo {
+            font-size: 14px;
+            font-weight: 700;
+            color: #111111;
+        }
+        .autocomplete-meta {
+            font-size: 12px;
+            color: #666666;
+        }
+        .aviso-existente {
+            display: none;
+            margin-top: 8px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #fff8db;
+            border: 1px solid #ffeeba;
+            color: #664d03;
+            font-size: 12px;
+            line-height: 1.35;
+        }
         
         .caja-variantes { background: #f1f2f6; padding: 15px; border-radius: 6px; margin-bottom: 15px; }
         .fila-variante { display: flex; gap: 10px; margin-bottom: 10px; align-items: end; }
@@ -46,17 +143,71 @@
         
         .btn-guardar { width: 100%; padding: 12px; background: #111111; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; margin-top: 10px; transition: background 0.2s; }
         .btn-guardar:hover { background: #333333; }
+        .btn-excel { background: #1d6f42; color: white; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; transition: background 0.2s; }
+        .btn-excel:hover { background: #155231; }
         
         .panel-tabla { background: white; padding: 20px; border-radius: 8px; width: 65%; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; overflow-x: auto; }
         .barra-filtro { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
         .barra-filtro h3 { margin: 0; font-size: 16px; color: #111111; }
-        .filtro-control { display: flex; align-items: center; gap: 8px; }
+        .filtro-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .filtro-control label { margin: 0; white-space: nowrap; }
         .filtro-control select { width: auto; min-width: 190px; padding: 8px 12px; }
+
+        /* TARJETAS RESUMEN VALORIZACIÓN */
+        .resumen-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 15px;
+            max-width: 1200px;
+            margin: 0 auto 20px auto;
+        }
+        .card-resumen {
+            background: white;
+            padding: 16px 20px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            border-top: 4px solid #111111;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+        .card-resumen.costo { border-top-color: #d97706; }
+        .card-resumen.venta { border-top-color: #27ae60; }
+        .card-resumen.utilidad { border-top-color: #2563eb; }
+        .card-resumen .etiqueta { font-size: 12px; text-transform: uppercase; color: #666; font-weight: 600; margin-bottom: 6px; }
+        .card-resumen .valor { font-size: 24px; font-weight: bold; color: #111; margin: 0; }
+        .card-resumen .detalle { font-size: 12px; color: #777; margin-top: 4px; }
+
+        .alerta-costo {
+            background: #fff8db;
+            border: 1px solid #ffeeba;
+            color: #664d03;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 14px;
+            display: none;
+        }
 
         table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
         th, td { padding: 10px 12px; border-bottom: 1px solid #eeeeee; vertical-align: middle; }
         th { background-color: #f1f2f6; color: #333333; font-weight: 600; font-size: 12px; text-transform: uppercase; }
+        tfoot td {
+            background-color: #111111;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 14px;
+            border-bottom: none;
+        }
+        .num { text-align: right; white-space: nowrap; }
+        .badge-sin-costo {
+            display: inline-block;
+            background: #fee2e2;
+            color: #991b1b;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+            margin-left: 4px;
+        }
         .btn-eliminar { background: #e74c3c; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 12px; }
 
         /* FILA ALINEADA DE VARIANTE + STOCK + ACCIÓN */
@@ -99,76 +250,199 @@
         <img src="img/logo-seori.png" alt="Seori Logo" class="logo-pequeno">
     </div>
 
-    <!-- PANEL DE CARGA MASIVA -->
-    <div class="panel-carga">
-        <div>
-            <h3 style="margin: 0 0 5px 0; color: #111111;">📥 Carga Masiva (CSV)</h3>
-            <p style="margin: 0; color: #666; font-size: 13px;">Sube tu plantilla de Excel para crear K-Merch y sus códigos de barras automáticamente.</p>
+    <!-- NAVEGACIÓN POR PESTAÑAS -->
+    <div class="tabs-container">
+        <button type="button" class="tab-btn activo" data-tab="tab-gestion" onclick="cambiarTab('tab-gestion', this)">📦 Gestión de Productos</button>
+        <button type="button" class="tab-btn" data-tab="tab-valorizacion" onclick="cambiarTab('tab-valorizacion', this)">💰 Valorización (Cat. 6 y 7)</button>
+        <button type="button" class="tab-btn" data-tab="tab-fisico" onclick="cambiarTab('tab-fisico', this)">📋 Inventario Físico (Excel)</button>
+    </div>
+
+    <!-- PESTAÑA 1: GESTIÓN ACTUAL -->
+    <div id="tab-gestion" class="tab-contenido activo">
+        <!-- PANEL DE CARGA MASIVA -->
+        <div class="panel-carga">
+            <div>
+                <h3 style="margin: 0 0 5px 0; color: #111111;">📥 Carga Masiva (CSV)</h3>
+                <p style="margin: 0; color: #666; font-size: 13px;">Sube tu plantilla de Excel para crear K-Merch y sus códigos de barras automáticamente.</p>
+            </div>
+            <div style="display: flex; align-items: center;">
+                <button class="btn-cargar" onclick="document.getElementById('input-csv').click()">📁 Seleccionar Archivo CSV</button>
+                <input type="file" id="input-csv" accept=".csv" onchange="procesarArchivoCSV(event)">
+                <span id="mensaje-estado" class="estado-carga"></span>
+            </div>
         </div>
-        <div style="display: flex; align-items: center;">
-            <button class="btn-cargar" onclick="document.getElementById('input-csv').click()">📁 Seleccionar Archivo CSV</button>
-            <input type="file" id="input-csv" accept=".csv" onchange="procesarArchivoCSV(event)">
-            <span id="mensaje-estado" class="estado-carga"></span>
+        
+        <div class="contenedor">
+            <div class="panel-form">
+                <h3 style="margin-top: 0; font-size: 16px; color: #111111;">Crear Producto Manual</h3>
+                
+                <div class="grupo-input" id="autocomplete-wrapper">
+                    <label for="nombre_producto">Nombre del Producto</label>
+                    <div class="input-con-limpiar">
+                        <input type="text" id="nombre_producto" placeholder="Ej: Bingsu Tradicional" autocomplete="off"
+                               oninput="filtrarAutocomplete()" onfocus="filtrarAutocomplete()" onkeydown="manejarTeclasAutocomplete(event)">
+                        <button type="button" id="btn-limpiar-producto" class="btn-limpiar-input" title="Limpiar selección" onclick="limpiarSeleccionProducto()">×</button>
+                    </div>
+                    <div id="autocomplete-lista" class="autocomplete-lista"></div>
+                    <div id="aviso-producto-existente" class="aviso-existente"></div>
+                </div>
+                
+                <div class="grupo-input" style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label>ID Categoría</label>
+                        <input type="number" id="categoria_id" placeholder="Ej: 1">
+                    </div>
+                    <div style="flex: 1;">
+                        <label>Imagen</label>
+                        <input type="text" id="imagen" placeholder="Ej: bingsu.jpg">
+                    </div>
+                </div>
+
+                <div class="grupo-input" style="display: flex; gap: 20px; align-items: center;">
+                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="disponible" checked> Visible</label>
+                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="controla_inventario"> Stock</label>
+                </div>
+
+                <div class="caja-variantes">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <label style="margin: 0;">Variantes (Precios y Tamaños)</label>
+                        <button class="btn-add-variante" onclick="agregarFilaVariante()">+ Añadir</button>
+                    </div>
+                    <div id="lista-variantes">
+                    </div>
+                </div>
+                
+                <button class="btn-guardar" id="btn-guardar-producto" onclick="guardarProducto()">Guardar Todo</button>
+            </div>
+
+            <div class="panel-tabla">
+                <div class="barra-filtro">
+                    <h3>Productos registrados</h3>
+                    <div class="filtro-control">
+                        <label for="filtro-categoria">Filtrar categoría:</label>
+                        <select id="filtro-categoria" onchange="renderizarProductos()">
+                            <option value="todas">Todas las categorías</option>
+                        </select>
+                    </div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Variante, Precio y Cantidad</th>
+                            <th style="text-align: center;">Visible</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-productos">
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
-    
-    <div class="contenedor">
-        <div class="panel-form">
-            <h3 style="margin-top: 0; font-size: 16px; color: #111111;">Crear Producto Manual</h3>
-            
-            <div class="grupo-input">
-                <label>Nombre del Producto</label>
-                <input type="text" id="nombre_producto" placeholder="Ej: Bingsu Tradicional">
-            </div>
-            
-            <div class="grupo-input" style="display: flex; gap: 10px;">
-                <div style="flex: 1;">
-                    <label>ID Categoría</label>
-                    <input type="number" id="categoria_id" placeholder="Ej: 1">
-                </div>
-                <div style="flex: 1;">
-                    <label>Imagen</label>
-                    <input type="text" id="imagen" placeholder="Ej: bingsu.jpg">
-                </div>
-            </div>
 
-            <div class="grupo-input" style="display: flex; gap: 20px; align-items: center;">
-                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="disponible" checked> Visible</label>
-                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="controla_inventario"> Stock</label>
+    <!-- PESTAÑA 2: VALORIZACIÓN DE INVENTARIO (CAT 6 Y 7) -->
+    <div id="tab-valorizacion" class="tab-contenido">
+        <div class="resumen-grid">
+            <div class="card-resumen">
+                <div class="etiqueta">Referencias / Unidades</div>
+                <p class="valor" id="val-total-items">0</p>
+                <div class="detalle" id="val-total-unidades">0 unidades en existencia</div>
             </div>
-
-            <div class="caja-variantes">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <label style="margin: 0;">Variantes (Precios y Tamaños)</label>
-                    <button class="btn-add-variante" onclick="agregarFilaVariante()">+ Añadir</button>
-                </div>
-                <div id="lista-variantes">
-                </div>
+            <div class="card-resumen costo">
+                <div class="etiqueta">Total Inventario (Costo)</div>
+                <p class="valor" id="val-total-compra">$0</p>
+                <div class="detalle">Según último costo de compra</div>
             </div>
-            
-            <button class="btn-guardar" id="btn-guardar-producto" onclick="guardarProducto()">Guardar Todo</button>
+            <div class="card-resumen venta">
+                <div class="etiqueta">Total Inventario (Venta)</div>
+                <p class="valor" id="val-total-venta">$0</p>
+                <div class="detalle">Valor proyectado a precio venta</div>
+            </div>
+            <div class="card-resumen utilidad">
+                <div class="etiqueta">Utilidad Estimada</div>
+                <p class="valor" id="val-utilidad">$0</p>
+                <div class="detalle" id="val-margen">Margen: 0%</div>
+            </div>
         </div>
 
-        <div class="panel-tabla">
+        <div class="panel-completo">
             <div class="barra-filtro">
-                <h3>Productos registrados</h3>
+                <h3>Existencias Categorías 6 y 7 (Valorizado)</h3>
                 <div class="filtro-control">
-                    <label for="filtro-categoria">Filtrar categoría:</label>
-                    <select id="filtro-categoria" onchange="renderizarProductos()">
-                        <option value="todas">Todas las categorías</option>
+                    <label for="filtro-val-cat">Categoría:</label>
+                    <select id="filtro-val-cat" onchange="renderizarValorizacion()">
+                        <option value="todas">Cat. 6 y 7 (Todas)</option>
+                        <option value="6">Solo Categoría 6 (K-Merch)</option>
+                        <option value="7">Solo Categoría 7 (Conveniencia)</option>
                     </select>
+                    <button type="button" class="btn-add-variante" style="padding: 9px 14px;" onclick="cargarValorizacion()">↻ Actualizar</button>
                 </div>
             </div>
+
+            <div id="alerta-sin-costo" class="alerta-costo"></div>
+
             <table>
                 <thead>
                     <tr>
                         <th>Producto</th>
-                        <th>Variante, Precio y Cantidad</th>
-                        <th style="text-align: center;">Visible</th>
-                        <th>Acciones</th>
+                        <th>Categoría</th>
+                        <th class="num">Cantidad</th>
+                        <th class="num">Vr. Compra Unit.</th>
+                        <th class="num">Vr. Total Compra</th>
+                        <th class="num">Vr. Unit. Venta</th>
+                        <th class="num">Vr. Total Venta</th>
                     </tr>
                 </thead>
-                <tbody id="tabla-productos">
+                <tbody id="tabla-valorizacion">
+                    <tr><td colspan="7" style="text-align:center; color:#777; padding:24px;">Cargando valorización...</td></tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="2">TOTALES</td>
+                        <td class="num" id="foot-val-cantidad">0</td>
+                        <td class="num">—</td>
+                        <td class="num" id="foot-val-compra">$0</td>
+                        <td class="num">—</td>
+                        <td class="num" id="foot-val-venta">$0</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <!-- PESTAÑA 3: INVENTARIO FÍSICO (EXPORTAR EXCEL) -->
+    <div id="tab-fisico" class="tab-contenido">
+        <div class="panel-completo">
+            <div class="barra-filtro">
+                <div>
+                    <h3>📋 Plantilla para Inventario Físico</h3>
+                    <p style="margin: 4px 0 0 0; color: #666; font-size: 13px;">Exporta los productos en existencia (stock &gt; 0) a Excel con columnas listas para conteo manual y verificación de diferencias.</p>
+                </div>
+                <div class="filtro-control">
+                    <label for="filtro-fisico-cat">Incluir:</label>
+                    <select id="filtro-fisico-cat" onchange="renderizarFisico()">
+                        <option value="6y7">Solo Categorías 6 y 7</option>
+                        <option value="todas_stock">Todas con control de stock</option>
+                    </select>
+                    <button type="button" class="btn-excel" onclick="exportarInventarioFisicoExcel()">📥 Exportar a Excel (.xlsx)</button>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Código Barras</th>
+                        <th>Categoría</th>
+                        <th>Producto</th>
+                        <th>Variante</th>
+                        <th class="num">Stock Sistema</th>
+                        <th style="text-align:center;">Conteo Físico</th>
+                        <th style="text-align:center;">Diferencia</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-fisico">
+                    <tr><td colspan="7" style="text-align:center; color:#777; padding:24px;">Cargando existencias...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -200,6 +474,159 @@
         let productosCache = [];
         let categoriasMap = {};
         let variantesMetaMap = {};
+        let valorizacionCache = [];
+        let sugerenciasActuales = [];
+        let indiceSugerencia = -1;
+
+        window.cambiarTab = function(tabId, btn) {
+            document.querySelectorAll('.tab-contenido').forEach(el => el.classList.remove('activo'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('activo'));
+            document.getElementById(tabId).classList.add('activo');
+            btn.classList.add('activo');
+
+            if (tabId === 'tab-valorizacion') {
+                cargarValorizacion();
+            } else if (tabId === 'tab-fisico') {
+                renderizarFisico();
+            }
+        };
+
+        // --- AUTOCOMPLETE DE PRODUCTOS EXISTENTES ---
+        function normalizarTexto(txt) {
+            return String(txt || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        function actualizarAvisoDuplicidad() {
+            const input = document.getElementById('nombre_producto');
+            const catInput = document.getElementById('categoria_id');
+            const btnLimpiar = document.getElementById('btn-limpiar-producto');
+            const aviso = document.getElementById('aviso-producto-existente');
+
+            const nombreNorm = normalizarTexto(input.value);
+            btnLimpiar.style.display = input.value.trim() ? 'block' : 'none';
+
+            if (!nombreNorm) {
+                aviso.style.display = 'none';
+                aviso.innerHTML = '';
+                return;
+            }
+
+            const catNum = parseInt(catInput.value, 10);
+            const match = productosCache.find(p => {
+                const mismoNombre = normalizarTexto(p.nombre_producto) === nombreNorm;
+                if (!mismoNombre) return false;
+                return Number.isFinite(catNum) ? Number(p.categoria_id) === catNum : true;
+            });
+
+            if (match) {
+                const variantesTxt = (match.producto_variantes || []).map(v => v.nombre_variante).join(', ') || 'sin variantes';
+                const catNombre = categoriasMap[match.categoria_id] || `Cat ${match.categoria_id}`;
+                aviso.style.display = 'block';
+                aviso.innerHTML = `⚠️ <strong>Producto ya existe</strong> en <strong>${catNombre}</strong> (variantes: ${variantesTxt}). Al guardar, las nuevas variantes se agruparán dentro de este producto sin duplicarlo.`;
+            } else {
+                aviso.style.display = 'none';
+                aviso.innerHTML = '';
+            }
+        }
+
+        window.filtrarAutocomplete = function() {
+            const input = document.getElementById('nombre_producto');
+            const lista = document.getElementById('autocomplete-lista');
+            const consulta = normalizarTexto(input.value);
+
+            actualizarAvisoDuplicidad();
+
+            sugerenciasActuales = productosCache.filter(p => {
+                if (!consulta) return true;
+                const nombreMatch = normalizarTexto(p.nombre_producto).includes(consulta);
+                const catMatch = normalizarTexto(categoriasMap[p.categoria_id] || '').includes(consulta);
+                const varMatch = (p.producto_variantes || []).some(v => normalizarTexto(v.nombre_variante).includes(consulta));
+                return nombreMatch || catMatch || varMatch;
+            }).slice(0, 8);
+
+            indiceSugerencia = -1;
+
+            if (sugerenciasActuales.length === 0) {
+                lista.innerHTML = `<div class="autocomplete-item" style="cursor:default;"><span class="autocomplete-meta">No hay coincidencias. Se creará como producto nuevo.</span></div>`;
+                lista.style.display = 'block';
+                return;
+            }
+
+            lista.innerHTML = sugerenciasActuales.map((p, idx) => {
+                const catNombre = categoriasMap[p.categoria_id] || `Cat ${p.categoria_id}`;
+                const vars = (p.producto_variantes || []).map(v => v.nombre_variante).join(', ');
+                return `
+                    <div class="autocomplete-item" data-idx="${idx}" onmousedown="seleccionarProductoAutocomplete(${idx})">
+                        <span class="autocomplete-titulo">${p.nombre_producto}</span>
+                        <span class="autocomplete-meta">${catNombre} (ID ${p.categoria_id})${vars ? ' • ' + vars : ''}</span>
+                    </div>
+                `;
+            }).join('');
+            lista.style.display = 'block';
+        };
+
+        window.seleccionarProductoAutocomplete = function(idx) {
+            const prod = sugerenciasActuales[idx];
+            if (!prod) return;
+
+            document.getElementById('nombre_producto').value = prod.nombre_producto;
+            document.getElementById('categoria_id').value = prod.categoria_id ?? '';
+            document.getElementById('imagen').value = prod.imagen || '';
+            document.getElementById('disponible').checked = prod.disponible !== false;
+            document.getElementById('controla_inventario').checked = !!prod.controla_inventario;
+
+            document.getElementById('autocomplete-lista').style.display = 'none';
+            actualizarAvisoDuplicidad();
+        };
+
+        window.limpiarSeleccionProducto = function() {
+            document.getElementById('nombre_producto').value = '';
+            document.getElementById('categoria_id').value = '';
+            document.getElementById('imagen').value = '';
+            document.getElementById('autocomplete-lista').style.display = 'none';
+            actualizarAvisoDuplicidad();
+            document.getElementById('nombre_producto').focus();
+        };
+
+        window.manejarTeclasAutocomplete = function(e) {
+            const lista = document.getElementById('autocomplete-lista');
+            const items = lista.querySelectorAll('.autocomplete-item[data-idx]');
+            if (lista.style.display !== 'block' || items.length === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                indiceSugerencia = (indiceSugerencia + 1) % items.length;
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                indiceSugerencia = (indiceSugerencia - 1 + items.length) % items.length;
+            } else if (e.key === 'Enter' && indiceSugerencia >= 0) {
+                e.preventDefault();
+                seleccionarProductoAutocomplete(indiceSugerencia);
+                return;
+            } else if (e.key === 'Escape') {
+                lista.style.display = 'none';
+                return;
+            } else {
+                return;
+            }
+
+            items.forEach(el => el.classList.remove('activo'));
+            items[indiceSugerencia].classList.add('activo');
+            items[indiceSugerencia].scrollIntoView({ block: 'nearest' });
+        };
+
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('autocomplete-wrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                document.getElementById('autocomplete-lista').style.display = 'none';
+            }
+        });
+
+        document.getElementById('categoria_id').addEventListener('input', actualizarAvisoDuplicidad);
 
         async function leerRespuestaSegura(res) {
             const raw = await res.text();
@@ -397,11 +824,189 @@
                 if (!res.ok) throw new Error(data.error || "No se pudieron cargar los productos");
                 productosCache = Array.isArray(data) ? data : [];
                 renderizarProductos();
+                actualizarAvisoDuplicidad();
             } catch (error) {
                 console.error("Error cargando productos:", error);
                 tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#e74c3c; padding:24px;">⚠️ ${error.message}</td></tr>`;
             }
         }
+
+        // --- VALORIZACIÓN DE INVENTARIO (CAT 6 Y 7) ---
+        async function cargarValorizacion() {
+            const tbody = document.getElementById('tabla-valorizacion');
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#777; padding:24px;">Consultando costos y existencias...</td></tr>';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/inventario/valorizacion`);
+                const data = await leerRespuestaSegura(res);
+                if (!res.ok) throw new Error(data.error || 'No se pudo cargar la valorización');
+
+                valorizacionCache = Array.isArray(data.items) ? data.items : [];
+                renderizarValorizacion();
+            } catch (error) {
+                console.error('Error cargando valorización:', error);
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#e74c3c; padding:24px;">⚠️ ${error.message}</td></tr>`;
+            }
+        }
+
+        window.renderizarValorizacion = function() {
+            const filtroCat = document.getElementById('filtro-val-cat').value;
+            const tbody = document.getElementById('tabla-valorizacion');
+            const alerta = document.getElementById('alerta-sin-costo');
+
+            const filtrados = filtroCat === 'todas'
+                ? valorizacionCache
+                : valorizacionCache.filter(item => String(item.categoria_id) === filtroCat);
+
+            let totalUnidades = 0;
+            let totalCompra = 0;
+            let totalVenta = 0;
+            let sinCosto = 0;
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#777; padding:24px;">No hay productos en existencia para este filtro.</td></tr>';
+                alerta.style.display = 'none';
+            } else {
+                tbody.innerHTML = '';
+                filtrados.forEach(item => {
+                    totalUnidades += item.cantidad;
+                    totalCompra += item.vr_total_compra;
+                    totalVenta += item.vr_total_venta;
+                    if (!item.tiene_costo) sinCosto++;
+
+                    const badgeSinCosto = !item.tiene_costo ? '<span class="badge-sin-costo">Sin compra</span>' : '';
+                    const codTexto = item.codigo_barras ? `<br><small style="color:#888;">${item.codigo_barras}</small>` : '';
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${item.producto}</strong> (${item.variante})${badgeSinCosto}${codTexto}</td>
+                            <td>${item.categoria_nombre}</td>
+                            <td class="num">${item.cantidad}</td>
+                            <td class="num">$${fmtMoney(item.vr_compra_unitario)}</td>
+                            <td class="num"><strong>$${fmtMoney(item.vr_total_compra)}</strong></td>
+                            <td class="num">$${fmtMoney(item.vr_venta_unitario)}</td>
+                            <td class="num"><strong>$${fmtMoney(item.vr_total_venta)}</strong></td>
+                        </tr>
+                    `;
+                });
+
+                if (sinCosto > 0) {
+                    alerta.style.display = 'block';
+                    alerta.innerText = `⚠️ ${sinCosto} producto(s) en existencia no tienen compras registradas en detalle_compras, por lo que su costo unitario aparece en $0.`;
+                } else {
+                    alerta.style.display = 'none';
+                }
+            }
+
+            const utilidad = totalVenta - totalCompra;
+            const margen = totalVenta > 0 ? ((utilidad / totalVenta) * 100).toFixed(1) : '0.0';
+
+            document.getElementById('val-total-items').innerText = filtrados.length;
+            document.getElementById('val-total-unidades').innerText = `${totalUnidades} unidades en existencia`;
+            document.getElementById('val-total-compra').innerText = `$${fmtMoney(totalCompra)}`;
+            document.getElementById('val-total-venta').innerText = `$${fmtMoney(totalVenta)}`;
+            document.getElementById('val-utilidad').innerText = `$${fmtMoney(utilidad)}`;
+            document.getElementById('val-margen').innerText = `Margen estimado: ${margen}%`;
+
+            document.getElementById('foot-val-cantidad').innerText = totalUnidades;
+            document.getElementById('foot-val-compra').innerText = `$${fmtMoney(totalCompra)}`;
+            document.getElementById('foot-val-venta').innerText = `$${fmtMoney(totalVenta)}`;
+        };
+
+        // --- INVENTARIO FÍSICO Y EXPORTACIÓN A EXCEL ---
+        function obtenerFilasFisico() {
+            const modo = document.getElementById('filtro-fisico-cat').value;
+            const filas = [];
+
+            productosCache.forEach(p => {
+                if (!p.controla_inventario) return;
+                if (modo === '6y7' && ![6, 7].includes(Number(p.categoria_id))) return;
+
+                const catNombre = categoriasMap[p.categoria_id] || `Categoría ${p.categoria_id}`;
+                (p.producto_variantes || []).forEach(v => {
+                    const stock = parseInt(v.stock_actual, 10) || 0;
+                    if (stock <= 0) return;
+
+                    filas.push({
+                        codigo_barras: v.codigo_barras || '',
+                        categoria_id: p.categoria_id,
+                        categoria: catNombre,
+                        producto: p.nombre_producto || '',
+                        variante: v.nombre_variante || '',
+                        stock_sistema: stock
+                    });
+                });
+            });
+
+            filas.sort((a, b) => {
+                if (a.categoria_id !== b.categoria_id) return a.categoria_id - b.categoria_id;
+                return a.producto.localeCompare(b.producto, 'es');
+            });
+
+            return filas;
+        }
+
+        window.renderizarFisico = function() {
+            const tbody = document.getElementById('tabla-fisico');
+            const filas = obtenerFilasFisico();
+
+            if (filas.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#777; padding:24px;">No hay productos en existencia para mostrar.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filas.map(f => `
+                <tr>
+                    <td>${f.codigo_barras || '—'}</td>
+                    <td>${f.categoria}</td>
+                    <td><strong>${f.producto}</strong></td>
+                    <td>${f.variante}</td>
+                    <td class="num"><strong>${f.stock_sistema}</strong></td>
+                    <td style="text-align:center; color:#999;">___________</td>
+                    <td style="text-align:center; color:#999;">___________</td>
+                </tr>
+            `).join('');
+        };
+
+        window.exportarInventarioFisicoExcel = function() {
+            const filas = obtenerFilasFisico();
+            if (filas.length === 0) {
+                return alert('No hay productos en existencia para exportar.');
+            }
+
+            if (typeof XLSX === 'undefined') {
+                return alert('No se pudo cargar el generador de Excel. Verifica tu conexión a internet.');
+            }
+
+            const datosHoja = filas.map(f => ({
+                'Código de Barras': f.codigo_barras,
+                'Categoría': f.categoria,
+                'Producto': f.producto,
+                'Variante': f.variante,
+                'Stock Sistema': f.stock_sistema,
+                'Conteo Físico': '',
+                'Diferencia': '',
+                'Observaciones': ''
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(datosHoja);
+            ws['!cols'] = [
+                { wch: 18 },
+                { wch: 22 },
+                { wch: 32 },
+                { wch: 18 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 25 }
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Inventario Fisico');
+
+            const fecha = new Date().toISOString().slice(0, 10);
+            XLSX.writeFile(wb, `Inventario_Fisico_Seori_${fecha}.xlsx`);
+        };
 
         window.abrirModalPrecio = function(varianteId) {
             const meta = variantesMetaMap[varianteId];
@@ -519,6 +1124,7 @@
                 document.getElementById('imagen').value = '';
                 document.getElementById('lista-variantes').innerHTML = '';
                 agregarFilaVariante();
+                actualizarAvisoDuplicidad();
                 await cargarCategorias();
                 await cargarProductos();
             } catch (error) {

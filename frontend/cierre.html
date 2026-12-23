@@ -22,13 +22,15 @@
 
         .tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; max-width: 1000px; margin: 0 auto; }
         .tarjeta { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); text-align: center; border: 1px solid #e0e0e0; border-top: 4px solid #111111; }
+        .tarjeta.mixto { border-top: 4px solid #d97706; background: #fffdf5; }
         .tarjeta.total { border-top: 4px solid #000000; background: #111111; color: white; grid-column: 1 / -1; }
         .titulo { font-size: 13px; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #666666; }
         .tarjeta.total .titulo { color: #cccccc; }
         .monto { font-size: 28px; font-weight: bold; margin: 0; }
+        .sub-monto { margin-top: 6px; font-size: 12px; color: #666666; font-weight: 500; }
         
         .contenedor-tabla { max-width: 1000px; margin: 30px auto 0; background: white; border-radius: 8px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #e0e0e0; overflow-x: auto;}
-        .contenedor-tabla h3 { margin-top: 0; color: #111111; border-bottom: 1px solid #eeeeee; padding-bottom: 10px; font-size: 16px; }
+        .contenedor-tabla h3 { margin-top: 0; color: #111111; border-bottom: 1px solid #eeeeee; padding-bottom: 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
         table { width: 100%; border-collapse: collapse; margin-top: 15px; }
         th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eeeeee; font-size: 14px; }
         th { background-color: #f1f2f6; color: #333333; font-weight: 600; text-transform: uppercase; font-size: 12px; }
@@ -40,8 +42,18 @@
         .text-rojo { color: #e74c3c; font-weight: bold; }
         .text-verde { color: #27ae60; font-weight: bold; }
 
+        .btn-detalle { background: #f59e0b; color: #111; border: none; padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .btn-detalle:hover { background: #d97706; color: #fff; }
+
         .btn-volver { display: block; width: 200px; margin: 30px auto 0; padding: 12px; background-color: #111111; color: white; text-align: center; text-decoration: none; border-radius: 6px; font-weight: 600; transition: background 0.2s; }
         .btn-volver:hover { background-color: #333333; }
+
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; justify-content: center; align-items: center; padding: 16px; }
+        .modal-box { background: #fff; width: 640px; max-width: 100%; border-radius: 10px; padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); max-height: 85vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 14px; }
+        .modal-header h3 { margin: 0; font-size: 18px; }
+        .btn-cerrar-modal { background: #e74c3c; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+        .resumen-mixto-barra { display: flex; gap: 12px; flex-wrap: wrap; background: #fff8db; border: 1px solid #ffeeba; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 13px; color: #664d03; }
     </style>
 </head>
 <body>
@@ -66,11 +78,38 @@
             <div class="titulo">💳 QR BOLD</div>
             <p class="monto" id="total-qr">$0</p>
         </div>
+        <div class="tarjeta mixto">
+            <div class="titulo">🔀 Mixto</div>
+            <p class="monto" id="total-mixto">$0</p>
+            <div class="sub-monto" id="detalle-mixto-tarjeta">0 ventas • Ef: $0 | Tr/QR: $0</div>
+        </div>
         <div class="tarjeta total">
             <div class="titulo">💰 TOTAL VENDIDO HOY</div>
             <p class="monto" id="total-general">$0</p>
             <p style="margin-top: 5px; font-size: 13px; color: #dddddd;" id="cantidad-pedidos">0 pedidos procesados</p>
         </div>
+    </div>
+
+    <div class="contenedor-tabla">
+        <h3>
+            <span>🔀 Relación de Ventas Mixtas (Hoy)</span>
+            <span id="badge-resumen-mixto" style="font-size: 12px; font-weight: 600; color: #92400e; background: #fef3c7; padding: 4px 10px; border-radius: 999px;">0 pedidos</span>
+        </h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Pedido</th>
+                    <th>Hora</th>
+                    <th>Efectivo</th>
+                    <th>Transferencia / QR</th>
+                    <th>Total</th>
+                    <th>Observaciones</th>
+                </tr>
+            </thead>
+            <tbody id="tabla-mixtos-hoy">
+                <tr><td colspan="6" style="text-align: center; color: #666666;">Cargando relación mixta...</td></tr>
+            </tbody>
+        </table>
     </div>
 
     <div class="contenedor-tabla">
@@ -86,12 +125,24 @@
                     <th>Ventas</th>
                     <th>Descuadre</th>
                     <th>Notas</th>
+                    <th>Mixto</th>
                 </tr>
             </thead>
             <tbody id="tabla-turnos">
-                <tr><td colspan="8" style="text-align: center; color: #666666;">Cargando historial...</td></tr>
+                <tr><td colspan="9" style="text-align: center; color: #666666;">Cargando historial...</td></tr>
             </tbody>
         </table>
+    </div>
+
+    <div class="modal-overlay" id="modal-mixto-turno">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="titulo-modal-mixto">🔀 Relación Mixta</h3>
+                <button type="button" class="btn-cerrar-modal" onclick="cerrarModalMixto()">Cerrar</button>
+            </div>
+            <div id="resumen-modal-mixto" class="resumen-mixto-barra"></div>
+            <div id="contenido-modal-mixto"></div>
+        </div>
     </div>
 
     <a href="admin.html" class="btn-volver">⬅ Volver al Panel</a>
@@ -102,31 +153,149 @@
             window.location.href = 'login.html';
         }
 
+        const API_CANDIDATES = [
+            window.location.origin,
+            'https://seori-backend.onrender.com'
+        ].filter((v, i, a) => a.indexOf(v) === i);
+
+        async function fetchApi(path) {
+            let lastErr = null;
+            for (const base of API_CANDIDATES) {
+                try {
+                    const res = await fetch(`${base}${path}`);
+                    if (res.ok) return await res.json();
+                } catch (e) {
+                    lastErr = e;
+                }
+            }
+            throw lastErr || new Error('No se pudo conectar con la API');
+        }
+
+        const fmtMoney = (n) => '$' + Number(n || 0).toLocaleString('es-CO');
+
+        function parsearMixto(obs) {
+            const texto = String(obs || '');
+            const mEf = texto.match(/\[MIXTO\s+EF:\s*([0-9.]+)/i);
+            const mTr = texto.match(/TR:\s*([0-9.]+)/i);
+            if (!mEf && !mTr) return { tieneDesglose: false, efectivo: 0, transferencia: 0 };
+            return {
+                tieneDesglose: true,
+                efectivo: parseFloat(mEf?.[1] || 0) || 0,
+                transferencia: parseFloat(mTr?.[1] || 0) || 0
+            };
+        }
+
         document.getElementById('fecha-hoy').innerText = "Resumen del día: " + new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
-        async function cargarCuadre() {
+        let pedidosHoyCache = [];
+
+        async function cargarCuadreYMixtos() {
             try {
-                const respuesta = await fetch('https://seori-backend.onrender.com/api/cuadre');
-                const datos = await respuesta.json();
-                document.getElementById('total-efectivo').innerText = '$' + (datos.Efectivo || 0);
-                document.getElementById('total-nequi').innerText = '$' + (datos.Nequi || datos.Transferencia || 0);
-                document.getElementById('total-qr').innerText = '$' + (datos.QR || 0);
-                document.getElementById('total-general').innerText = '$' + (datos.Total_General || 0);
+                const [datos, pedidos] = await Promise.all([
+                    fetchApi('/api/cuadre'),
+                    fetchApi('/api/pedidos/historial-caja-hoy').catch(() => [])
+                ]);
+
+                pedidosHoyCache = Array.isArray(pedidos) ? pedidos : [];
+                const mixtosHoy = pedidosHoyCache.filter(p => (p.metodo_pago || '').trim().toLowerCase() === 'mixto');
+
+                let sumEfMixto = 0;
+                let sumTrMixto = 0;
+                let sumTotalMixto = 0;
+
+                const tbodyMixto = document.getElementById('tabla-mixtos-hoy');
+                if (mixtosHoy.length === 0) {
+                    tbodyMixto.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666666;">No hay ventas mixtas registradas hoy.</td></tr>';
+                } else {
+                    tbodyMixto.innerHTML = '';
+                    mixtosHoy.forEach(p => {
+                        const total = parseFloat(p.total) || 0;
+                        const parsed = parsearMixto(p.observaciones);
+                        sumTotalMixto += total;
+                        sumEfMixto += parsed.efectivo;
+                        sumTrMixto += parsed.transferencia;
+
+                        tbodyMixto.innerHTML += `
+                            <tr>
+                                <td><strong>#${p.pedido_id}</strong></td>
+                                <td>${p.hora || '---'}</td>
+                                <td>${parsed.tieneDesglose ? fmtMoney(parsed.efectivo) : '---'}</td>
+                                <td>${parsed.tieneDesglose ? fmtMoney(parsed.transferencia) : '---'}</td>
+                                <td><strong>${fmtMoney(total)}</strong></td>
+                                <td style="font-size: 12px; color: #555;">${p.observaciones || ''}</td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                const totalMixtoTarjeta = Number(datos.Mixto ?? sumTotalMixto) || 0;
+                document.getElementById('total-efectivo').innerText = fmtMoney(datos.Efectivo || 0);
+                document.getElementById('total-nequi').innerText = fmtMoney(datos.Nequi || datos.Transferencia || 0);
+                document.getElementById('total-qr').innerText = fmtMoney(datos.QR || 0);
+                document.getElementById('total-mixto').innerText = fmtMoney(totalMixtoTarjeta);
+                document.getElementById('detalle-mixto-tarjeta').innerText = `${mixtosHoy.length} ventas • Ef: ${fmtMoney(sumEfMixto)} | Tr/QR: ${fmtMoney(sumTrMixto)}`;
+                document.getElementById('badge-resumen-mixto').innerText = `${mixtosHoy.length} pedidos • ${fmtMoney(sumTotalMixto || totalMixtoTarjeta)}`;
+                document.getElementById('total-general').innerText = fmtMoney(datos.Total_General || 0);
                 document.getElementById('cantidad-pedidos').innerText = `${datos.Cantidad_Pedidos || 0} pedidos procesados`;
             } catch (error) {
                 console.error("Error cargando el cuadre de hoy:", error);
             }
         }
 
+        window.verMixtoTurno = function(turnoId) {
+            const pedidosTurno = pedidosHoyCache.filter(p =>
+                Number(p.turno_id) === Number(turnoId) &&
+                (p.metodo_pago || '').trim().toLowerCase() === 'mixto'
+            );
+
+            document.getElementById('titulo-modal-mixto').innerText = `🔀 Relación Mixta — Turno #${turnoId}`;
+
+            let total = 0, ef = 0, tr = 0;
+            let filas = '';
+
+            pedidosTurno.forEach(p => {
+                const t = parseFloat(p.total) || 0;
+                const d = parsearMixto(p.observaciones);
+                total += t;
+                ef += d.efectivo;
+                tr += d.transferencia;
+                filas += `
+                    <tr>
+                        <td><strong>#${p.pedido_id}</strong></td>
+                        <td>${p.hora || '---'}</td>
+                        <td>${d.tieneDesglose ? fmtMoney(d.efectivo) : '---'}</td>
+                        <td>${d.tieneDesglose ? fmtMoney(d.transferencia) : '---'}</td>
+                        <td><strong>${fmtMoney(t)}</strong></td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('resumen-modal-mixto').innerHTML = `
+                <span><strong>Ventas:</strong> ${pedidosTurno.length}</span>
+                <span><strong>Total Mixto:</strong> ${fmtMoney(total)}</span>
+                <span><strong>Efectivo:</strong> ${fmtMoney(ef)}</span>
+                <span><strong>Transferencia/QR:</strong> ${fmtMoney(tr)}</span>
+            `;
+
+            document.getElementById('contenido-modal-mixto').innerHTML = pedidosTurno.length === 0
+                ? '<p style="text-align:center; color:#666;">No se encontraron ventas mixtas de este turno en el historial de hoy.</p>'
+                : `<table><thead><tr><th>Pedido</th><th>Hora</th><th>Efectivo</th><th>Transferencia/QR</th><th>Total</th></tr></thead><tbody>${filas}</tbody></table>`;
+
+            document.getElementById('modal-mixto-turno').style.display = 'flex';
+        };
+
+        window.cerrarModalMixto = function() {
+            document.getElementById('modal-mixto-turno').style.display = 'none';
+        };
+
         async function cargarHistorialTurnos() {
             try {
-                const respuesta = await fetch('https://seori-backend.onrender.com/api/turnos');
-                const turnos = await respuesta.json();
+                const turnos = await fetchApi('/api/turnos');
                 const tbody = document.getElementById('tabla-turnos');
                 tbody.innerHTML = '';
 
-                if (turnos.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No hay turnos registrados aún.</td></tr>';
+                if (!Array.isArray(turnos) || turnos.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center;">No hay turnos registrados aún.</td></tr>';
                     return;
                 }
 
@@ -139,9 +308,9 @@
                     let descuadreHTML = '---';
                     if (t.estado === 'Cerrado') {
                         if (t.descuadre < 0) {
-                            descuadreHTML = `<span class="text-rojo">-$${Math.abs(t.descuadre)}</span>`;
+                            descuadreHTML = `<span class="text-rojo">-${fmtMoney(Math.abs(t.descuadre))}</span>`;
                         } else if (t.descuadre > 0) {
-                            descuadreHTML = `<span class="text-verde">+$${t.descuadre} (Sobra)</span>`;
+                            descuadreHTML = `<span class="text-verde">+${fmtMoney(t.descuadre)} (Sobra)</span>`;
                         } else {
                             descuadreHTML = `<span class="text-verde">$0</span>`;
                         }
@@ -153,20 +322,21 @@
                             <td>${fechaApertura}</td>
                             <td>${fechaCierre}</td>
                             <td>${badgeEstado}</td>
-                            <td>$${t.monto_base_apertura}</td>
-                            <td>$${ventasTotales}</td>
+                            <td>${fmtMoney(t.monto_base_apertura)}</td>
+                            <td>${fmtMoney(ventasTotales)}</td>
                             <td>${descuadreHTML}</td>
                             <td style="font-size: 12px; color: #666666;">${t.notas_cierre || ''}</td>
+                            <td><button type="button" class="btn-detalle" onclick="verMixtoTurno(${t.id})">Ver</button></td>
                         </tr>
                     `;
                 });
             } catch (error) {
                 console.error("Error al cargar la tabla de turnos:", error);
-                document.getElementById('tabla-turnos').innerHTML = '<tr><td colspan="8" style="text-align: center; color: red;">Error al conectar con la base de datos de turnos.</td></tr>';
+                document.getElementById('tabla-turnos').innerHTML = '<tr><td colspan="9" style="text-align: center; color: red;">Error al conectar con la base de datos de turnos.</td></tr>';
             }
         }
 
-        cargarCuadre();
+        cargarCuadreYMixtos();
         cargarHistorialTurnos();
     </script>
 </body>

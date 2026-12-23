@@ -270,7 +270,7 @@ app.get('/api/pedidos/historial-caja-hoy', async (req, res) => {
         const { data: pedidos, error } = await supabase
             .from('pedidos')
             .select(`
-                id, estado, fecha_hora, total, metodo_pago, observaciones,
+                id, turno_id, estado, fecha_hora, total, metodo_pago, observaciones,
                 detalle_pedidos (
                     id, producto_variante_id, cantidad, subtotal, notas_especiales,
                     producto_variantes (
@@ -285,6 +285,7 @@ app.get('/api/pedidos/historial-caja-hoy', async (req, res) => {
 
         res.json(pedidos.map(pedido => ({
             pedido_id: pedido.id,
+            turno_id: pedido.turno_id,
             estado: pedido.estado,
             hora: new Date(pedido.fecha_hora).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' }),
             total: pedido.total,
@@ -554,13 +555,14 @@ app.get('/api/cuadre', async (req, res) => {
             .from('pedidos').select('total, metodo_pago').gte('fecha_hora', inicioDiaColombiaISO());
         if (error) throw error;
 
-        const reporte = { Efectivo: 0, Nequi: 0, QR: 0, Total_General: 0, Cantidad_Pedidos: pedidos.length };
+        const reporte = { Efectivo: 0, Nequi: 0, QR: 0, Mixto: 0, Total_General: 0, Cantidad_Pedidos: pedidos.length };
         pedidos.forEach(p => {
-            const monto = parseFloat(p.total);
+            const monto = parseFloat(p.total) || 0;
             const metodo = (p.metodo_pago || '').trim().toLowerCase();
             if (metodo === 'efectivo') reporte.Efectivo += monto;
             else if (metodo === 'nequi') reporte.Nequi += monto;
             else if (metodo === 'qr' || metodo === 'qr bold') reporte.QR += monto;
+            else if (metodo === 'mixto') reporte.Mixto += monto;
             reporte.Total_General += monto;
         });
         res.json(reporte);
@@ -619,20 +621,51 @@ app.post('/api/turnos/abrir', async (req, res) => {
 app.post('/api/turnos/cerrar', async (req, res) => {
     try {
         const { turno_id, efectivo_fisico_contado, notas_cierre } = req.body;
-        const { data: turno, error: errorTurno } = await supabase.from('turnos_caja').select('monto_base_apertura').eq('id', turno_id).single();
+        const { data: turno, error: errorTurno } = await supabase
+            .from('turnos_caja')
+            .select('monto_base_apertura')
+            .eq('id', turno_id)
+            .single();
         if (errorTurno) throw errorTurno;
 
-        const { data: pedidos, error: errorPedidos } = await supabase.from('pedidos').select('total, metodo_pago').eq('turno_id', turno_id);
+        const { data: pedidos, error: errorPedidos } = await supabase
+            .from('pedidos')
+            .select('total, metodo_pago, observaciones')
+            .eq('turno_id', turno_id);
         if (errorPedidos) throw errorPedidos;
 
-        let ventas_efectivo = 0, ventas_transferencia = 0, ventas_qr = 0;
-        pedidos.forEach(p => {
-            if (p.metodo_pago === 'Efectivo') ventas_efectivo += p.total;
-            if (p.metodo_pago === 'Transferencia') ventas_transferencia += p.total;
-            if (p.metodo_pago === 'QR') ventas_qr += p.total;
+        let ventas_efectivo = 0;
+        let ventas_transferencia = 0;
+        let ventas_qr = 0;
+        let ventas_mixto = 0;
+        let cantidad_mixto = 0;
+        let efectivo_en_mixto = 0;
+        let transferencia_en_mixto = 0;
+
+        (pedidos || []).forEach(p => {
+            const monto = parseFloat(p.total) || 0;
+            const metodo = (p.metodo_pago || '').trim().toLowerCase();
+
+            if (metodo === 'efectivo') ventas_efectivo += monto;
+            else if (metodo === 'transferencia') ventas_transferencia += monto;
+            else if (metodo === 'qr' || metodo === 'qr bold') ventas_qr += monto;
+            else if (metodo === 'mixto') {
+                ventas_mixto += monto;
+                cantidad_mixto += 1;
+
+                const obs = String(p.observaciones || '');
+                const mEf = obs.match(/\[MIXTO\s+EF:\s*([0-9.]+)/i);
+                const mTr = obs.match(/TR:\s*([0-9.]+)/i);
+                if (mEf || mTr) {
+                    efectivo_en_mixto += parseFloat(mEf?.[1] || 0) || 0;
+                    transferencia_en_mixto += parseFloat(mTr?.[1] || 0) || 0;
+                }
+            }
         });
 
-        const efectivo_teorico = turno.monto_base_apertura + ventas_efectivo;
+        const baseInicial = parseFloat(turno.monto_base_apertura) || 0;
+        const efectivo_teorico = baseInicial + ventas_efectivo;
+
         const { data: turnoCerrado, error: errorUpdate } = await supabase
             .from('turnos_caja')
             .update({
@@ -647,9 +680,21 @@ app.post('/api/turnos/cerrar', async (req, res) => {
                 descuadre: efectivo_fisico_contado - efectivo_teorico,
                 notas_cierre: notas_cierre || ''
             })
-            .eq('id', turno_id).select().single();
+            .eq('id', turno_id)
+            .select()
+            .single();
         if (errorUpdate) throw errorUpdate;
-        res.json({ mensaje: 'Turno cerrado', turno: turnoCerrado });
+
+        res.json({
+            mensaje: 'Turno cerrado',
+            turno: turnoCerrado,
+            resumen_mixto: {
+                cantidad: cantidad_mixto,
+                total: ventas_mixto,
+                efectivo: efectivo_en_mixto,
+                transferencia: transferencia_en_mixto
+            }
+        });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -710,6 +755,119 @@ app.get('/api/productos', async (req, res) => {
         if (error) throw error;
         res.json(data);
     } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// NUEVO: VALORIZACIÓN DE INVENTARIO (CATEGORÍAS 6 Y 7) CON ÚLTIMO COSTO DE COMPRA
+app.get('/api/inventario/valorizacion', async (req, res) => {
+    try {
+        const [{ data: categorias, error: errCat }, { data: productos, error: errProd }, { data: comprasDet, error: errComp }] = await Promise.all([
+            supabase.from('categorias').select('id, nombre'),
+            supabase
+                .from('productos')
+                .select(`
+                    id, nombre_producto, categoria_id, controla_inventario,
+                    producto_variantes ( id, nombre_variante, precio, stock_actual, codigo_barras )
+                `)
+                .in('categoria_id', [6, 7]),
+            supabase
+                .from('detalle_compras')
+                .select(`id, producto_variante_id, costo_unitario, compra_id, compras ( fecha_compra )`)
+                .order('id', { ascending: false })
+        ]);
+
+        if (errCat) throw errCat;
+        if (errProd) throw errProd;
+        if (errComp) throw errComp;
+
+        const categoriasMap = {};
+        (categorias || []).forEach(c => { categoriasMap[c.id] = c.nombre; });
+
+        // Guardar únicamente el último costo de compra registrado por variante
+        const ultimoCostoMap = new Map();
+        for (const d of (comprasDet || [])) {
+            const varId = d.producto_variante_id;
+            if (!varId) continue;
+
+            const fechaMs = d.compras?.fecha_compra ? new Date(d.compras.fecha_compra).getTime() : 0;
+            const costo = parseFloat(d.costo_unitario) || 0;
+            const prev = ultimoCostoMap.get(varId);
+
+            if (!prev || fechaMs > prev.fechaMs || (fechaMs === prev.fechaMs && d.id > prev.detId)) {
+                ultimoCostoMap.set(varId, {
+                    costo,
+                    fechaMs,
+                    detId: d.id,
+                    fecha_compra: d.compras?.fecha_compra || null
+                });
+            }
+        }
+
+        const items = [];
+        let totalCompra = 0;
+        let totalVenta = 0;
+        let totalUnidades = 0;
+        let sinCostoCompra = 0;
+
+        for (const prod of (productos || [])) {
+            if (!prod.controla_inventario) continue;
+            const nombreCategoria = categoriasMap[prod.categoria_id] || `Categoría ${prod.categoria_id}`;
+
+            for (const v of (prod.producto_variantes || [])) {
+                const cantidad = parseInt(v.stock_actual, 10) || 0;
+                if (cantidad <= 0) continue;
+
+                const infoCosto = ultimoCostoMap.get(v.id);
+                const vrCompraUnit = infoCosto ? infoCosto.costo : 0;
+                const tieneCosto = !!infoCosto;
+                if (!tieneCosto) sinCostoCompra++;
+
+                const vrVentaUnit = parseFloat(v.precio) || 0;
+                const vrTotalCompra = cantidad * vrCompraUnit;
+                const vrTotalVenta = cantidad * vrVentaUnit;
+
+                totalCompra += vrTotalCompra;
+                totalVenta += vrTotalVenta;
+                totalUnidades += cantidad;
+
+                items.push({
+                    producto_id: prod.id,
+                    variante_id: v.id,
+                    categoria_id: prod.categoria_id,
+                    categoria_nombre: nombreCategoria,
+                    codigo_barras: v.codigo_barras || '',
+                    producto: prod.nombre_producto,
+                    variante: v.nombre_variante,
+                    cantidad,
+                    tiene_costo: tieneCosto,
+                    fecha_ultima_compra: infoCosto?.fecha_compra || null,
+                    vr_compra_unitario: vrCompraUnit,
+                    vr_total_compra: vrTotalCompra,
+                    vr_venta_unitario: vrVentaUnit,
+                    vr_total_venta: vrTotalVenta
+                });
+            }
+        }
+
+        items.sort((a, b) => {
+            if (a.categoria_id !== b.categoria_id) return a.categoria_id - b.categoria_id;
+            return a.producto.localeCompare(b.producto, 'es');
+        });
+
+        res.json({
+            resumen: {
+                total_items: items.length,
+                total_unidades: totalUnidades,
+                total_compra: totalCompra,
+                total_venta: totalVenta,
+                utilidad_estimada: totalVenta - totalCompra,
+                sin_costo_compra: sinCostoCompra
+            },
+            items
+        });
+    } catch (error) {
+        console.error("Error en valorización de inventario:", error);
         res.status(500).json({ error: error.message });
     }
 });
@@ -1402,7 +1560,7 @@ app.get('/api/admin/premios', async (req, res) => {
     try {
         const { data, error } = await supabase
             .from('premios_fidelizacion')
-            .select(`id, costo_stickers, estado, producto_variantes ( nombre_variante, productos ( nombre_producto ) )`)
+            .select(`id, variante_id_referencia, costo_stickers, estado, producto_variantes ( id, nombre_variante, productos ( nombre_producto ) )`)
             .order('id', { ascending: true });
         if (error) throw error;
         res.json(data);
@@ -1413,9 +1571,41 @@ app.get('/api/admin/premios', async (req, res) => {
 
 app.put('/api/admin/premios/:id', async (req, res) => {
     try {
-        const { error } = await supabase.from('premios_fidelizacion').update({ estado: req.body.estado }).eq('id', req.params.id);
+        const premioId = parseInt(req.params.id, 10);
+        if (!premioId) return res.status(400).json({ error: 'ID de premio inválido' });
+
+        const updatePayload = {};
+        if (req.body.estado !== undefined) {
+            updatePayload.estado = !!req.body.estado;
+        }
+
+        const varianteInput = req.body.variante_id !== undefined ? req.body.variante_id : req.body.variante_id_referencia;
+        if (varianteInput !== undefined) {
+            const varId = parseInt(varianteInput, 10);
+            if (!varId) return res.status(400).json({ error: 'Variante inválida' });
+            updatePayload.variante_id_referencia = varId;
+        }
+
+        if (req.body.costo_stickers !== undefined) {
+            const costo = parseInt(req.body.costo_stickers, 10);
+            if (!Number.isFinite(costo) || costo < 1) {
+                return res.status(400).json({ error: 'El costo en stickers debe ser mayor a 0' });
+            }
+            updatePayload.costo_stickers = costo;
+        }
+
+        if (Object.keys(updatePayload).length === 0) {
+            return res.status(400).json({ error: 'No hay campos válidos para actualizar' });
+        }
+
+        const { data, error } = await supabase
+            .from('premios_fidelizacion')
+            .update(updatePayload)
+            .eq('id', premioId)
+            .select()
+            .single();
         if (error) throw error;
-        res.json({ success: true });
+        res.json({ success: true, premio: data });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -1530,7 +1720,6 @@ app.post('/api/admin/codigos-redes/generar', async (req, res) => {
             });
         }
 
-        // Mezclar proporción para que al imprimir/meter a la urna no salgan todos los de 2 puntos juntos
         for (let i = filas.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             const tempPuntos = filas[i].puntos;
@@ -1641,7 +1830,6 @@ app.post('/api/fidelizacion/canjear-codigo', async (req, res) => {
             return res.status(400).json({ error: 'Debes indicar tu celular y el código del papelito.' });
         }
 
-        // 1. Validar que el cliente exista previamente en clientes
         const { data: cliente, error: errCli } = await supabase
             .from('clientes')
             .select('celular, nombre, cantidad_stickers')
@@ -1654,7 +1842,6 @@ app.post('/api/fidelizacion/canjear-codigo', async (req, res) => {
             });
         }
 
-        // 2. Validar tope de 2 códigos por mes calendario (Colombia)
         const { inicioISO, finISO } = rangoMesColombiaISO();
         const { data: canjesMes, error: errMes } = await supabase
             .from('codigos_redes')
@@ -1672,7 +1859,6 @@ app.post('/api/fidelizacion/canjear-codigo', async (req, res) => {
             });
         }
 
-        // 3. Buscar código y validar disponibilidad (un solo uso)
         const { data: codRow, error: errCod } = await supabase
             .from('codigos_redes')
             .select('id, codigo, puntos, estado')
@@ -1688,7 +1874,6 @@ app.post('/api/fidelizacion/canjear-codigo', async (req, res) => {
 
         const fechaCanje = new Date().toISOString();
 
-        // Marcar código como Canjeado solo si sigue Disponible (mitiga doble envío concurrente)
         const { data: codCanjeado, error: errUpdCod } = await supabase
             .from('codigos_redes')
             .update({
@@ -1725,7 +1910,6 @@ app.post('/api/fidelizacion/canjear-codigo', async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
-
 
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {

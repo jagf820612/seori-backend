@@ -49,6 +49,9 @@
         .btn { padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; border: none; transition: 0.2s; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
         .btn-toggle { background: #111; color: white; }
         .btn-toggle:hover { background: #333; }
+        .btn-editar { background: #f39c12; color: white; }
+        .btn-editar:hover { background: #d68910; }
+        .acciones-premio { display: flex; gap: 6px; flex-wrap: wrap; }
         .btn-crear { background: #27ae60; color: white; margin-bottom: 15px; width: 100%; padding: 10px; font-size: 14px; justify-content: center; }
         .btn-wa { background: #25D366; color: white; padding: 7px 11px; white-space: nowrap; }
         .btn-wa:hover { background: #1ebe5d; }
@@ -58,7 +61,7 @@
         
         /* MODAL */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); z-index: 100; justify-content: center; align-items: center; }
-        .modal-box { background: white; width: 400px; border-radius: 8px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .modal-box { background: white; width: 400px; max-width: 92%; border-radius: 8px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
         .input-form { width: 100%; padding: 10px; margin-top: 5px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; font-family: inherit; }
     </style>
 </head>
@@ -197,10 +200,10 @@
         </div>
     </div>
 
-    <!-- MODAL PARA CREAR PREMIO -->
+    <!-- MODAL PARA CREAR / EDITAR PREMIO -->
     <div class="modal-overlay" id="modal-crear">
         <div class="modal-box">
-            <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Crear Nuevo Premio</h3>
+            <h3 id="titulo-modal-premio" style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Crear Nuevo Premio</h3>
             
             <label style="font-weight: bold; font-size: 13px;">1. Selecciona el Producto a Regalar:</label>
             <select id="select-variante" class="input-form">
@@ -211,8 +214,8 @@
             <input type="number" id="input-costo" class="input-form" min="1" value="10">
 
             <div style="display: flex; gap: 10px; margin-top: 10px;">
-                <button class="btn" style="flex: 1; background: #e74c3c; color: white; padding: 10px; justify-content: center;" onclick="document.getElementById('modal-crear').style.display='none'">Cancelar</button>
-                <button class="btn" style="flex: 1; background: #27ae60; color: white; padding: 10px; justify-content: center;" onclick="guardarNuevoPremio()" id="btn-guardar-premio">Guardar Premio</button>
+                <button class="btn" style="flex: 1; background: #e74c3c; color: white; padding: 10px; justify-content: center;" onclick="cerrarModalPremio()">Cancelar</button>
+                <button class="btn" style="flex: 1; background: #27ae60; color: white; padding: 10px; justify-content: center;" onclick="guardarPremio()" id="btn-guardar-premio">Guardar Premio</button>
             </div>
         </div>
     </div>
@@ -223,6 +226,8 @@
         if (localStorage.getItem('rol_activo') !== 'admin') window.location.href = 'login.html';
 
         let codigosRedesCache = [];
+        let premiosCache = [];
+        let premioEditandoId = null;
 
         function construirLinkWhatsApp(cliente, premios) {
             const digitos = (cliente.celular || '').replace(/\D/g, '');
@@ -249,15 +254,16 @@
         }
 
         async function cargarPremios() {
+            const tbody = document.getElementById('tabla-premios');
             try {
                 const res = await fetch(`${API_BASE}/api/admin/premios`);
                 const premios = await res.json();
-                const tbody = document.getElementById('tabla-premios');
+                premiosCache = Array.isArray(premios) ? premios : [];
                 
-                if (premios.length === 0) return tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">No hay premios configurados.</td></tr>';
+                if (premiosCache.length === 0) return tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">No hay premios configurados.</td></tr>';
                 
                 let html = '';
-                premios.forEach(p => {
+                premiosCache.forEach(p => {
                     const nombre = p.producto_variantes?.productos?.nombre_producto ? 
                                   `${p.producto_variantes.productos.nombre_producto} (${p.producto_variantes.nombre_variante})` : 
                                   'Variante Borrada';
@@ -267,7 +273,12 @@
                         <td><strong>${nombre}</strong></td>
                         <td>⭐ ${p.costo_stickers}</td>
                         <td>${estadoHtml}</td>
-                        <td><button class="btn btn-toggle" onclick="toggleEstadoPremio(${p.id}, ${!p.estado})">${p.estado ? 'Pausar' : 'Activar'}</button></td>
+                        <td>
+                            <div class="acciones-premio">
+                                <button class="btn btn-editar" onclick="abrirModalEditarPremio(${p.id})">Editar</button>
+                                <button class="btn btn-toggle" onclick="toggleEstadoPremio(${p.id}, ${!p.estado})">${p.estado ? 'Pausar' : 'Activar'}</button>
+                            </div>
+                        </td>
                     </tr>`;
                 });
                 tbody.innerHTML = html;
@@ -494,10 +505,8 @@
             } catch (e) { alert('Error de conexión'); }
         }
 
-        async function abrirModalCrearPremio() {
-            document.getElementById('modal-crear').style.display = 'flex';
+        async function cargarOpcionesVariantes(varianteSeleccionadaId = null) {
             const select = document.getElementById('select-variante');
-            
             try {
                 const res = await fetch(`${API_BASE}/api/productos`);
                 const productos = await res.json();
@@ -507,7 +516,8 @@
                 productos.forEach(prod => {
                     if (prod.producto_variantes) {
                         prod.producto_variantes.forEach(variante => {
-                            select.innerHTML += `<option value="${variante.id}">${prod.nombre_producto} (${variante.nombre_variante})</option>`;
+                            const selected = varianteSeleccionadaId && String(variante.id) === String(varianteSeleccionadaId) ? 'selected' : '';
+                            select.innerHTML += `<option value="${variante.id}" ${selected}>${prod.nombre_producto} (${variante.nombre_variante})</option>`;
                         });
                     }
                 });
@@ -516,41 +526,76 @@
             }
         }
 
-        async function guardarNuevoPremio() {
+        async function abrirModalCrearPremio() {
+            premioEditandoId = null;
+            document.getElementById('titulo-modal-premio').innerText = 'Crear Nuevo Premio';
+            document.getElementById('btn-guardar-premio').innerText = 'Guardar Premio';
+            document.getElementById('input-costo').value = '10';
+            document.getElementById('modal-crear').style.display = 'flex';
+            await cargarOpcionesVariantes(null);
+        }
+
+        async function abrirModalEditarPremio(id) {
+            const premio = premiosCache.find(p => Number(p.id) === Number(id));
+            if (!premio) return alert('No se encontró el premio para editar.');
+
+            premioEditandoId = premio.id;
+            document.getElementById('titulo-modal-premio').innerText = 'Editar Premio';
+            document.getElementById('btn-guardar-premio').innerText = 'Guardar Cambios';
+            document.getElementById('input-costo').value = premio.costo_stickers || 1;
+            document.getElementById('modal-crear').style.display = 'flex';
+
+            const varianteActualId = premio.variante_id || premio.producto_variantes?.id || null;
+            await cargarOpcionesVariantes(varianteActualId);
+        }
+
+        function cerrarModalPremio() {
+            document.getElementById('modal-crear').style.display = 'none';
+            premioEditandoId = null;
+        }
+
+        async function guardarPremio() {
             const varianteId = document.getElementById('select-variante').value;
-            const costo = document.getElementById('input-costo').value;
+            const costo = parseInt(document.getElementById('input-costo').value, 10);
             
             if (!varianteId) return alert("Por favor selecciona un producto.");
-            if (costo < 1) return alert("El costo debe ser de al menos 1 sticker.");
+            if (!costo || costo < 1) return alert("El costo debe ser de al menos 1 sticker.");
 
             const btn = document.getElementById('btn-guardar-premio');
-            btn.innerText = "Guardando..."; btn.disabled = true;
+            const editando = premioEditandoId !== null;
+            btn.innerText = "Guardando...";
+            btn.disabled = true;
 
             try {
-                const res = await fetch(`${API_BASE}/api/admin/premios`, {
-                    method: 'POST',
+                const url = editando
+                    ? `${API_BASE}/api/admin/premios/${premioEditandoId}`
+                    : `${API_BASE}/api/admin/premios`;
+                const method = editando ? 'PUT' : 'POST';
+
+                const res = await fetch(url, {
+                    method,
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ variante_id: varianteId, costo_stickers: costo })
+                    body: JSON.stringify({ variante_id: parseInt(varianteId, 10), costo_stickers: costo })
                 });
 
                 if (!res.ok) throw new Error("Error al guardar");
 
-                document.getElementById('modal-crear').style.display = 'none';
+                cerrarModalPremio();
                 document.getElementById('select-variante').value = "";
                 document.getElementById('input-costo').value = "10";
                 
-                alert("¡Premio creado con éxito!");
+                alert(editando ? "¡Premio actualizado con éxito!" : "¡Premio creado con éxito!");
                 cargarPremios();
                 cargarTopClientes();
 
             } catch (error) {
-                alert("Hubo un error al crear el premio.");
+                alert(editando ? "Hubo un error al actualizar el premio." : "Hubo un error al crear el premio.");
             } finally {
-                btn.innerText = "Guardar Premio"; btn.disabled = false;
+                btn.innerText = editando ? "Guardar Cambios" : "Guardar Premio";
+                btn.disabled = false;
             }
         }
 
-        
         cargarPremios();
         cargarHistorial();
         cargarTopClientes();

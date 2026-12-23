@@ -55,7 +55,6 @@
         .card-producto p { margin: 0; font-size: 11px; color: #666666; font-weight: 500; }
         .card-producto .precio { margin-top: auto; font-size: 15px; color: #111111; font-weight: bold; }
 
-        /* --- PANEL TICKET Y LISTA (ESTRUCTURA COMPACTA) --- */
         .panel-ticket { flex: 3.5; background: white; border-left: 1px solid #e0e0e0; display: flex; flex-direction: column; padding: 15px; height: 100%; overflow: hidden; }
         
         .lista-ticket { flex: 1 1 0; overflow-y: auto; border-bottom: 2px dashed #eeeeee; margin-bottom: 10px; padding-right: 5px; }
@@ -67,7 +66,6 @@
         .item-controles { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
         .btn-cant { background: #111111; color: white; border: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: bold; font-size: 12px; }
         
-        /* --- ZONA DE COBRO OPTIMIZADA --- */
         .zona-cobro { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
         .total-texto { font-size: 16px; color: #333333; }
         .total-monto { font-size: 24px; color: #111111; font-weight: bold; }
@@ -78,7 +76,6 @@
         .btn-cobrar { width: 100%; padding: 12px; background: #111111; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 5px; transition: background 0.2s; }
         .btn-cobrar:hover { background: #333333; }
 
-        /* --- MÓDULO FIDELIZACIÓN Y LUPA --- */
         .fidelizacion-container { background: #e3f2fd; border-radius: 6px; border-left: 4px solid #3498db; padding: 10px; }
         .grupo-buscador { display: flex; gap: 6px; margin-top: 5px; }
         .btn-lupa { background: #3498db; color: white; border: none; padding: 0 15px; border-radius: 6px; cursor: pointer; font-size: 16px; transition: 0.2s; }
@@ -88,7 +85,6 @@
         .btn-premio { width: 100%; background: #ffc107; color: #333; border: none; padding: 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; margin-top: 4px; text-align: left; transition: 0.2s; }
         .btn-premio:hover { background: #e0a800; }
 
-        /* MODAL CUMPLEAÑOS ALERTA CAJERO */
         .modal-cumple { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; }
         .cumple-box { background: white; width: 350px; border-radius: 12px; text-align: center; overflow: hidden; animation: pop 0.4s ease-out; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         .cumple-header { background: #ff4757; color: white; padding: 25px; font-size: 45px; margin-bottom: 10px; }
@@ -99,7 +95,6 @@
         .btn-cerrar-cumple:hover { background: #e2e4eb; }
         @keyframes pop { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
-        /* MODALES GENERALES */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
         .modal-apertura-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 200; justify-content: center; align-items: center; }
         #modal-editar-pedido { z-index: 150; }
@@ -116,7 +111,6 @@
         .btn-modal-add { background: #111111; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
         .btn-modal-cancel { background: #7f8c8d; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; }
 
-        /* HISTORIAL: BUSCADOR, NOTAS, ACCIONES E IMPRIMIR FACTURA */
         .barra-busqueda-historial { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
         .input-buscar-pedido { flex: 1; padding: 9px 12px; border: 1px solid #dcdde1; border-radius: 6px; font-size: 13px; outline: none; }
         .input-buscar-pedido:focus { border-color: #111111; }
@@ -131,12 +125,16 @@
         .nota-item-historial { display: block; color: #0f5132; background: #d1e7dd; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-top: 3px; }
         .badge-inv-item { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #e8f5e9; color: #1e6b34; margin-left: 6px; }
 
-        /* MODAL EDITAR PEDIDO */
         .fila-editar-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #e0e0e0; }
         .fila-editar-item:last-child { border-bottom: none; }
         .barra-agregar-edicion { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
         .barra-agregar-edicion select { flex: 1; min-width: 200px; padding: 8px; border-radius: 6px; border: 1px solid #dcdde1; font-size: 13px; }
         .btn-agregar-edicion { background: #27ae60; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
+
+        .resumen-cierre-box { text-align: left; background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 14px; font-size: 14px; line-height: 1.6; }
+        .resumen-cierre-fila { display: flex; justify-content: space-between; gap: 10px; }
+        .resumen-cierre-sep { border-top: 1px dashed #ccc; margin: 8px 0; }
+        .resumen-mixto-detalle { background: #fff8db; border: 1px solid #ffeeba; border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 13px; color: #664d03; }
     </style>
 </head>
 <body>
@@ -144,16 +142,13 @@
     <div class="top-bar">
         <h2>Seori POS</h2>
         <div>
-            <!-- INDICADOR DE CONEXIÓN -->
             <div id="indicador-conexion" style="display: inline-flex; align-items: center; gap: 8px; font-weight: bold; font-size: 14px; background: #e8f5e9; color: #2e7d32; padding: 5px 12px; border-radius: 20px; border: 1px solid #c8e6c9; margin-right: 15px;">
                 <span id="icono-conexion">🟢</span> <span id="texto-conexion">En línea</span>
             </div>
             
             <span id="nombre-cajero" style="margin-right: 15px; font-weight: 500; font-size: 14px;"></span>
             
-            <!-- BOTON CUMPLEAÑEROS HOY -->
             <button class="btn-cumple" onclick="abrirModalListaCumples()">🎂 Cumpleañeros Hoy</button>
-            
             <button class="btn-historial" onclick="abrirModalHistorial()">🕒 Historial Ventas</button>
             <button class="btn-cerrar-turno" onclick="iniciarCierreTurno()">Cerrar Turno</button>
             <a href="admin.html" id="btn-admin" class="btn-admin">⚙️ Panel Admin</a>
@@ -184,7 +179,6 @@
             
             <div class="lista-ticket" id="lista-ticket"></div>
             
-            <!-- ZONA DE COBRO OPTIMIZADA -->
             <div class="zona-cobro">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span class="total-texto">Total:</span>
@@ -201,7 +195,6 @@
                     <option value="Mixto">Pago Mixto (Efectivo + Transferencia)</option>
                 </select>
                 
-                <!-- CAJA OCULTA PARA PAGO MIXTO -->
                 <div id="caja-pago-mixto" style="display: none; background: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 10px; border: 1px solid #ddd;">
                     <label style="font-size: 13px; color: #555;">Monto en Efectivo:</label>
                     <input type="number" id="monto-efectivo-mixto" class="input-form" style="margin-bottom: 10px;" oninput="calcularRestanteMixto()">
@@ -210,7 +203,6 @@
                     <input type="number" id="monto-transferencia-mixto" class="input-form" readonly style="background: #e9ecef; font-weight: bold;">
                 </div>
 
-                <!-- CALCULADORA DE VUELTOS -->
                 <div id="calculadora-vueltos" style="background: #f1f2f6; padding: 8px 10px; border-radius: 6px; border-left: 4px solid #27ae60; display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
                         <label style="font-size: 12px; font-weight: bold; color: #555;">Paga con: $</label>
@@ -222,7 +214,6 @@
                     </div>
                 </div>
 
-                <!-- MÓDULO FIDELIZACIÓN Y CANJE -->
                 <div class="fidelizacion-container">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <label style="font-size: 12px; font-weight: bold; color: #111;">📱 Celular (Fidelización)</label>
@@ -234,7 +225,6 @@
                         <button class="btn-lupa" onclick="buscarPremiosCliente()" id="btn-buscar-cliente">🔍</button>
                     </div>
 
-                    <!-- AQUÍ APARECERÁN LOS PREMIOS SI EL CLIENTE TIENE PUNTOS -->
                     <div id="contenedor-premios" class="contenedor-premios"></div>
                 </div>
 
@@ -281,8 +271,7 @@
             <h3>Seleccionar Opción: <br><span id="modal-merch-nombre" style="font-size: 15px; font-weight: normal;"></span></h3>
             <div class="modal-section">
                 <h4>Variantes disponibles</h4>
-                <div id="modal-merch-lista-variantes" style="display: flex; flex-direction: column; gap: 10px;">
-                </div>
+                <div id="modal-merch-lista-variantes" style="display: flex; flex-direction: column; gap: 10px;"></div>
             </div>
             <div class="modal-footer">
                 <button class="btn-modal-cancel" onclick="cerrarModalMerch()">Cancelar</button>
@@ -321,6 +310,15 @@
                 <button class="btn-modal-cancel" style="flex: 1;" onclick="document.getElementById('modal-cierre').style.display='none'">Cancelar</button>
                 <button class="btn-cobrar" style="background: #111111; flex: 2;" onclick="procesarCierreTurno()" id="btn-procesar-cierre">Confirmar Cierre</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL RESUMEN DE CIERRE -->
+    <div class="modal-overlay" id="modal-resumen-cierre" style="z-index: 250;">
+        <div class="modal-box" style="width: 460px; text-align: center;">
+            <h2 style="margin-top: 0; font-size: 20px;">📋 Resumen de Turno</h2>
+            <div id="contenido-resumen-cierre" class="resumen-cierre-box"></div>
+            <button class="btn-cobrar" style="margin-top: 16px;" onclick="window.location.reload()">Aceptar y Reiniciar Caja</button>
         </div>
     </div>
 
@@ -416,9 +414,6 @@
     <script>
         const API_BASE = window.location.origin;
 
-        // ==========================================
-        // MODO OFFLINE Y SINCRONIZACIÓN
-        // ==========================================
         window.addEventListener('online', manejarConexion);
         window.addEventListener('offline', manejarConexion);
         document.addEventListener('DOMContentLoaded', manejarConexion);
@@ -562,6 +557,39 @@
             document.getElementById('modal-cierre').style.display = 'flex';
         };
 
+        async function obtenerResumenMixtoTurno(turnoId) {
+            try {
+                const res = await fetch(`${API_BASE}/api/pedidos/historial-caja-hoy`);
+                if (!res.ok) return null;
+                const pedidos = await res.json();
+                if (!Array.isArray(pedidos)) return null;
+
+                const mixtos = pedidos.filter(p => (p.metodo_pago || '').trim().toLowerCase() === 'mixto');
+                const totalMixto = mixtos.reduce((acc, p) => acc + (parseFloat(p.total) || 0), 0);
+
+                let efectivoEnMixto = 0;
+                let transfEnMixto = 0;
+                mixtos.forEach(p => {
+                    const obs = String(p.observaciones || '');
+                    const matchEf = obs.match(/\[MIXTO\s+EF:\s*([0-9.]+)/i);
+                    const matchTr = obs.match(/TR:\s*([0-9.]+)/i);
+                    if (matchEf || matchTr) {
+                        efectivoEnMixto += parseFloat(matchEf?.[1] || 0) || 0;
+                        transfEnMixto += parseFloat(matchTr?.[1] || 0) || 0;
+                    }
+                });
+
+                return {
+                    cantidad: mixtos.length,
+                    total: totalMixto,
+                    efectivo: efectivoEnMixto,
+                    transferencia: transfEnMixto
+                };
+            } catch (e) {
+                return null;
+            }
+        }
+
         window.procesarCierreTurno = async function() {
             const fisico = parseFloat(document.getElementById('input-efectivo-fisico').value);
             if (isNaN(fisico) || fisico < 0) return alert("Ingresa el dinero físico contado.");
@@ -578,21 +606,41 @@
                 if (!res.ok) throw new Error();
                 const data = await res.json();
                 const t = data.turno;
-                
-                let msg = `========================\n`;
-                msg += `📋 RESUMEN DE TURNO #${t.id}\n`;
-                msg += `========================\n`;
-                msg += `💰 Base Inicial: $${t.monto_base_apertura}\n`;
-                msg += `💵 Ventas Efectivo: $${t.total_ventas_efectivo}\n`;
-                msg += `📱 Transferencias: $${t.total_ventas_transferencia}\n`;
-                msg += `🔳 QR Bold: $${t.total_ventas_qr}\n`;
-                msg += `------------------------\n`;
-                msg += `📉 Efectivo Esperado: $${t.efectivo_teorico}\n`;
-                msg += `🤚 Efectivo Contado: $${t.efectivo_fisico_contado}\n`;
-                msg += `⚠️ Descuadre: $${t.descuadre}\n`;
-                
-                alert(msg);
-                window.location.reload();
+
+                const mixtoLocal = await obtenerResumenMixtoTurno(turnoActualId);
+                const mixtoData = data.resumen_mixto || mixtoLocal || {
+                    cantidad: 0,
+                    total: Number(t.total_ventas_mixto) || 0,
+                    efectivo: 0,
+                    transferencia: 0
+                };
+
+                const fmt = (n) => `$${Number(n || 0).toLocaleString('es-CO')}`;
+                const desgloseMixtoHtml = (mixtoData.efectivo > 0 || mixtoData.transferencia > 0)
+                    ? `<div style="margin-top:4px; font-size:12px;">Efectivo en mixto: <strong>${fmt(mixtoData.efectivo)}</strong> • Transferencia/QR en mixto: <strong>${fmt(mixtoData.transferencia)}</strong></div>`
+                    : '';
+
+                document.getElementById('contenido-resumen-cierre').innerHTML = `
+                    <div style="text-align:center; font-weight:700; margin-bottom:8px;">TURNO #${t.id}</div>
+                    <div class="resumen-cierre-fila"><span>💰 Base Inicial:</span><strong>${fmt(t.monto_base_apertura)}</strong></div>
+                    <div class="resumen-cierre-fila"><span>💵 Ventas Efectivo:</span><strong>${fmt(t.total_ventas_efectivo)}</strong></div>
+                    <div class="resumen-cierre-fila"><span>📱 Transferencias:</span><strong>${fmt(t.total_ventas_transferencia)}</strong></div>
+                    <div class="resumen-cierre-fila"><span>🔳 QR Bold:</span><strong>${fmt(t.total_ventas_qr)}</strong></div>
+                    <div class="resumen-mixto-detalle">
+                        <div class="resumen-cierre-fila">
+                            <span>🔀 Ventas Mixtas (${mixtoData.cantidad}):</span>
+                            <strong>${fmt(mixtoData.total)}</strong>
+                        </div>
+                        ${desgloseMixtoHtml}
+                    </div>
+                    <div class="resumen-cierre-sep"></div>
+                    <div class="resumen-cierre-fila"><span>📉 Efectivo Esperado:</span><strong>${fmt(t.efectivo_teorico)}</strong></div>
+                    <div class="resumen-cierre-fila"><span>🤚 Efectivo Contado:</span><strong>${fmt(t.efectivo_fisico_contado)}</strong></div>
+                    <div class="resumen-cierre-fila"><span>⚠️ Descuadre:</span><strong>${fmt(t.descuadre)}</strong></div>
+                `;
+
+                document.getElementById('modal-cierre').style.display = 'none';
+                document.getElementById('modal-resumen-cierre').style.display = 'flex';
             } catch (e) {
                 alert("Error al procesar el cierre de caja.");
                 btn.innerText = "Confirmar Cierre"; btn.disabled = false;
@@ -641,9 +689,22 @@
             grid.innerHTML = ''; 
             
             let filtrados = todosLosProductos.filter(p => p.categoria_id === categoriaId && p.disponible);
+
+            if (categoriaId === 6 || categoriaId === 7) {
+                filtrados = filtrados.filter(p => {
+                    if (!p.controla_inventario) return true;
+                    const variantes = Array.isArray(p.producto_variantes) ? p.producto_variantes : [];
+                    return variantes.some(v => {
+                        const stockReal = parseInt(v.stock_actual, 10) || 0;
+                        const yaEnTicket = cantidadEnCarritoPorVariante(v.id);
+                        return (stockReal - yaEnTicket) > 0;
+                    });
+                });
+            }
+
             filtrados.sort((a, b) => a.nombre_producto.localeCompare(b.nombre_producto));
 
-            if (filtrados.length === 0) return grid.innerHTML = '<h4>No hay productos.</h4>';
+            if (filtrados.length === 0) return grid.innerHTML = '<h4>No hay productos disponibles.</h4>';
             
             const obtenerRutaImagen = (nombreImg) => {
                 if (!nombreImg) return 'https://placehold.co/150x100/eeeeee/999999?text=Sin+Foto';
@@ -677,6 +738,8 @@
                         const disponibleRestante = controlaStock ? Math.max(0, stockReal - yaEnTicket) : Infinity;
                         const sinStock = controlaStock && disponibleRestante <= 0;
 
+                        if (categoriaId === 7 && sinStock) return;
+
                         const btn = document.createElement('div');
                         btn.className = `card-producto${sinStock ? ' agotado' : ''}`;
                         
@@ -709,20 +772,24 @@
             document.getElementById('modal-merch-nombre').innerText = prod.nombre_producto;
             const contenedor = document.getElementById('modal-merch-lista-variantes');
             contenedor.innerHTML = '';
+
+            const variantesVisibles = (prod.producto_variantes || []).filter(v => {
+                if (!prod.controla_inventario) return true;
+                const stockReal = parseInt(v.stock_actual, 10) || 0;
+                return (stockReal - cantidadEnCarritoPorVariante(v.id)) > 0;
+            });
             
-            prod.producto_variantes.forEach((v, index) => {
+            variantesVisibles.forEach((v, index) => {
                 const controlaStock = !!prod.controla_inventario;
                 const stockReal = parseInt(v.stock_actual, 10) || 0;
                 const restante = controlaStock ? Math.max(0, stockReal - cantidadEnCarritoPorVariante(v.id)) : Infinity;
-                const sinStock = controlaStock && restante <= 0;
-                const checked = (!sinStock && index === 0) ? 'checked' : '';
-                const disabled = sinStock ? 'disabled' : '';
-                const stockTexto = controlaStock ? ` <small style="color:${sinStock ? '#b91c1c' : '#666'};">(${sinStock ? 'Agotado' : `Disp: ${restante}`})</small>` : '';
+                const checked = index === 0 ? 'checked' : '';
+                const stockTexto = controlaStock ? ` <small style="color:#666;">(Disp: ${restante})</small>` : '';
 
                 contenedor.innerHTML += `
-                    <label style="display: flex; justify-content: space-between; padding: 12px; background: #f8f9fa; border: 1px solid #dcdde1; border-radius: 6px; cursor: ${sinStock ? 'not-allowed' : 'pointer'}; opacity: ${sinStock ? '0.55' : '1'};">
+                    <label style="display: flex; justify-content: space-between; padding: 12px; background: #f8f9fa; border: 1px solid #dcdde1; border-radius: 6px; cursor: pointer;">
                         <div>
-                            <input type="radio" name="merchVariante" value="${v.id}" data-nombre="${v.nombre_variante}" data-precio="${v.precio}" ${checked} ${disabled} style="transform: scale(1.2); margin-right: 10px;">
+                            <input type="radio" name="merchVariante" value="${v.id}" data-nombre="${v.nombre_variante}" data-precio="${v.precio}" ${checked} style="transform: scale(1.2); margin-right: 10px;">
                             <span style="font-weight: 500;">${v.nombre_variante}${stockTexto}</span>
                         </div>
                         <span style="color: #111; font-weight: bold;">$${v.precio}</span>
@@ -961,7 +1028,6 @@
             renderizarProductos(categoriaActivaActual);
         }
 
-        // --- PROCESAR VENTA (CON MODO OFFLINE, VALIDACIÓN DE STOCK, PAGOS MIXTOS Y PREMIOS) ---
         window.procesarVenta = async () => {
             if (!carrito.length) return alert("Ticket vacío.");
             
@@ -988,6 +1054,12 @@
             const celularCliente = document.getElementById('cliente-celular').value.trim();
             const detallesBackend = carrito.map(i => { return { variante_id: i.idVariante, cantidad: i.cantidad, subtotal: i.precio * i.cantidad, nombre: i.nombre, variante: i.variante, notas: i.notas }; });
             const premiosCanjeados = carrito.filter(i => i.isPremio).map(i => ({ premio_id: i.premio_id, costo_stickers: i.costo_stickers }));
+
+            let observacionesFinal = document.getElementById('observaciones_pedido').value.trim();
+            if (metodo === 'Mixto') {
+                const tagMixto = `[MIXTO EF: ${pagoEfectivo} | TR: ${pagoTransferencia}]`;
+                observacionesFinal = observacionesFinal ? `${observacionesFinal} ${tagMixto}` : tagMixto;
+            }
             
             const pedido_data = { 
                 turno_id: turnoActualId, 
@@ -995,7 +1067,7 @@
                 metodo_pago: metodo, 
                 pago_efectivo: pagoEfectivo,
                 pago_transferencia: pagoTransferencia,
-                observaciones: document.getElementById('observaciones_pedido').value, 
+                observaciones: observacionesFinal, 
                 detalles: detallesBackend,
                 celular_cliente: celularCliente,
                 premios_canjeados: premiosCanjeados 
@@ -1042,7 +1114,6 @@
             }
         };       
 
-        // --- HISTORIAL DE CAJA: CONSULTA, EDICIÓN, ELIMINACIÓN E IMPRESIÓN DE FACTURA ---
         window.abrirModalHistorial = function() {
             document.getElementById('modal-historial').style.display = 'flex';
             const inp = document.getElementById('buscar-pedido-historial');
@@ -1500,7 +1571,6 @@
             } catch (error) { console.error("Error al escanear código:", error); }
         }
 
-        // --- MAGIA DE LA LUPA: Buscar y mostrar premios + ALERTA CUMPLEAÑOS ---
         window.buscarPremiosCliente = async function() {
             const celular = document.getElementById('cliente-celular').value.trim();
             const btn = document.getElementById('btn-buscar-cliente');
